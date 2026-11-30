@@ -419,6 +419,7 @@ function setView(view) {
   const month = state.view === 'month';
   document.getElementById('dw-grid').style.display = month ? 'none' : 'grid'; // inline の display:grid があるため hidden 属性は効かない
   document.getElementById('month-view').hidden = !month;
+  document.getElementById('sch-wrap').classList.toggle('month-mode', month); // スマホ幅では、月の表示のときだけ左右の余白を詰める(portal.css)
   ['prev-day', 'date-label', 'next-day', 'today-btn'].forEach(id => { document.getElementById(id).style.display = month ? 'none' : ''; }); // 日付送りは、月の表示では月の見出しの「‹ ›」を使う
   [['view-week', !month], ['view-month', month]].forEach(([id, on]) => {
     const b = document.getElementById(id);

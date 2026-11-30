@@ -139,6 +139,9 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   .mv-ev { height: 6px; padding: 0; font-size: 0; overflow: hidden; }
   .mv-time, .mv-title { display: none; }
   .mv-more { font-size: 10px; padding: 0 2px; }
+  /* 月の表示のときだけ、左右の余白を詰めてカレンダーを画面いっぱいに広げる(2026-11-30・ユーザー指示。スマホのみ) */
+  #sch-wrap.month-mode { padding-left: 4px !important; padding-right: 4px !important; }
+  #sch-wrap.month-mode #month-view { border-radius: 8px !important; }
 }
 
 /* 赤いボタン(2026-11-17・ユーザー指示。スケジュール画面の「予定を作成」「…を予約→」) */
