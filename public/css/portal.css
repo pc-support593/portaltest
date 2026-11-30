@@ -135,13 +135,26 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
 .mv-more:hover { text-decoration: underline; }
 @media (max-width: 760px) {
   /* スマホ幅: 7列が細いため、時刻と件名は出さず、色の帯だけにする(日のマスをタップすると、その日の予定を表示) */
-  .mv-cell { min-height: 64px; padding: 3px 2px 4px; }
-  .mv-ev { height: 6px; padding: 0; font-size: 0; overflow: hidden; }
-  .mv-time, .mv-title { display: none; }
+  .mv-cell { min-height: 78px; padding: 3px 1px 4px; gap: 1px; }
+  /* 件名の頭の数文字だけ小さく出す(時刻は出さない。全文は、下の「選んだ日の予定」) */
+  .mv-ev { padding: 0 1px; border-left-width: 2px !important; font-size: 9px; line-height: 1.35; }
+  .mv-time { display: none; }
   .mv-more { font-size: 10px; padding: 0 2px; }
   /* 月の表示のときだけ、左右の余白を詰めてカレンダーを画面いっぱいに広げる(2026-11-30・ユーザー指示。スマホのみ) */
   #sch-wrap.month-mode { padding-left: 4px !important; padding-right: 4px !important; }
   #sch-wrap.month-mode #month-view { border-radius: 8px !important; }
+}
+
+/* 選んだ日の予定(スマホ幅だけ。2026-11-30・ユーザー指示) */
+.mv-daypanel { display: none; }
+@media (max-width: 760px) {
+  .mv-daypanel { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px 14px; border-top: 1px solid #e8edf3; }
+  .mv-phead { font-size: 14px; font-weight: 700; color: #1c2b3a; }
+  .mv-prow { display: flex; gap: 8px; align-items: baseline; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
+  .mv-ptime { font-weight: 700; color: #4a6788; font-size: 12px; flex-shrink: 0; }
+  .mv-ptitle { color: #1c2b3a; overflow-wrap: anywhere; min-width: 0; }
+  .mv-pempty { font-size: 13px; color: #8a99a8; padding: 4px 2px; }
+  .mv-pcreate { height: 44px; border: none; border-radius: 8px; background: #d64545; color: #ffffff; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; margin-top: 4px; }
 }
 
 /* 赤いボタン(2026-11-17・ユーザー指示。スケジュール画面の「予定を作成」「…を予約→」) */

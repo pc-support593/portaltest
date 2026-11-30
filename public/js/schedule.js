@@ -337,6 +337,29 @@ async function fetchMonthEvents(first) {
   return out.map(mapGraphEvent);
 }
 
+/** その日にかかる予定の番号(state.monthEvents の添字)。終日→開始の早い順 */
+function monthDayIdxs(key) {
+  const idxs = state.monthEvents.map((e, i) => i).filter(i => eventCoversDay(state.monthEvents[i], key));
+  idxs.sort((a, b) => {
+    const ea = state.monthEvents[a], eb = state.monthEvents[b];
+    return (eb.isAllDay ? 1 : 0) - (ea.isAllDay ? 1 : 0) || (ea.start || '').localeCompare(eb.start || '') || a - b;
+  });
+  return idxs;
+}
+
+/** スマホ幅か(portal.css の 760px と同じ) */
+function isMobileWidth() { return window.matchMedia('(max-width: 760px)').matches; }
+
+/** カレンダーの下の「選んだ日の予定」(スマホ幅だけ表示。2026-11-30・ユーザー指示。時刻+件名の全文。変更できる予定はタップで編集) */
+function monthDayPanelHtml(key) {
+  const d = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, Number(key.slice(8, 10)));
+  const rows = monthDayIdxs(key).map(i => {
+    const e = state.monthEvents[i];
+    return `<div class="mv-prow" ${e.editable ? `data-month-event="${i}"` : ''} style="border-left:4px solid ${e.color};background:${e.bg}${e.editable ? ';cursor:pointer' : ''}"><span class="mv-ptime">${esc(e.isAllDay ? '終日' : (e.time || e.start || ''))}</span><span class="mv-ptitle">${esc(e.title)}</span></div>`;
+  }).join('');
+  return `<div class="mv-daypanel"><div class="mv-phead">${d.getMonth() + 1}月${d.getDate()}日(${WDAYS[d.getDay()]})の予定</div>${rows || '<div class="mv-pempty">予定はありません</div>'}<button type="button" class="hv-btn-red mv-pcreate" data-month-create="${key}">＋ この日の予定を作成</button></div>`;
+}
+
 /** 月のカレンダーを描く(状態の monthEvents から。純粋に描画だけ) */
 function renderMonth() {
   const grid = document.getElementById('month-grid');
@@ -348,11 +371,7 @@ function renderMonth() {
   const head = WDAYS.map((w, i) => `<div class="mv-head" style="color:${i === 0 ? '#d64545' : i === 6 ? '#1e5fa8' : '#6b7d8f'}">${w}</div>`).join('');
   const cells = dates.map(d => {
     const key = isoDate(d);
-    const idxs = state.monthEvents.map((e, i) => i).filter(i => eventCoversDay(state.monthEvents[i], key));
-    idxs.sort((a, b) => {
-      const ea = state.monthEvents[a], eb = state.monthEvents[b];
-      return (eb.isAllDay ? 1 : 0) - (ea.isAllDay ? 1 : 0) || (ea.start || '').localeCompare(eb.start || '') || a - b;
-    });
+    const idxs = monthDayIdxs(key);
     const shown = idxs.slice(0, MONTH_MAX_EVENTS);
     const items = shown.map(i => {
       const e = state.monthEvents[i];
@@ -368,7 +387,7 @@ function renderMonth() {
       ${items}${more}
     </div>`;
   }).join('');
-  grid.innerHTML = `<div class="mv-grid">${head}${cells}</div>`;
+  grid.innerHTML = `<div class="mv-grid">${head}${cells}</div>${monthDayPanelHtml(selectedKey)}`;
 
   grid.querySelectorAll('[data-month-event]').forEach(item => item.addEventListener('click', ev => {
     ev.stopPropagation(); // 日のマスのクリック(日付の選択)とは別に、予定の編集画面を開く
@@ -380,6 +399,11 @@ function renderMonth() {
   grid.querySelectorAll('[data-month-day]').forEach(cell => cell.addEventListener('click', () => {
     state.date = dateOf(cell.dataset.monthDay);
     renderMonth(); // 選んだ日の枠を更新(フォームを閉じたあとも、選んだ日が分かる)
+    if (isMobileWidth()) return; // スマホ幅: 下の「選んだ日の予定」に出す(予定の作成は、その中のボタンから)
+    openCreateForm(state.date);
+  }));
+  grid.querySelectorAll('[data-month-create]').forEach(btn => btn.addEventListener('click', () => {
+    state.date = dateOf(btn.dataset.monthCreate);
     openCreateForm(state.date);
   }));
   grid.querySelectorAll('[data-month-goto]').forEach(el => el.addEventListener('click', ev => {
