@@ -454,7 +454,7 @@ function setView(view) {
   });
   if (month) state.monthBase = new Date(state.date.getFullYear(), state.date.getMonth(), 1);
   else state.monthBase = null;
-  render();
+  return render();
 }
 
 // ---- 拠点別 会議室スケジュール(実データ。会議室自身の予定表を直接取得) ----
@@ -1472,14 +1472,15 @@ async function autoRefresh() {
       createBtn.style.cursor = 'not-allowed';
     }
 
-    await render();
+    // スマホ幅(760px以下)は、最初から「月」の表示で開く(2026-11-30・ユーザー指示。トップからの ?edit= で来た場合も同じ。選び直した表示は覚えない=開き直すと月から)。PC幅は「日・週」
+    if (isMobileWidth()) await setView('month'); else await render();
 
     // トップ画面の「今日の予定」から ?edit=<予定ID> で来た場合、その予定の変更フォームを開く。
     // 該当する予定が無い(削除済み・変更不可)ときは何もしない。再読み込みで開き直さないようURLから外す
     const editId = new URLSearchParams(location.search).get('edit');
     if (editId) {
       history.replaceState(null, '', location.pathname);
-      const target = (state.personalEvents || []).find(ev => ev.id === editId && ev.editable);
+      const target = (state.personalEvents || []).concat(state.monthEvents || []).find(ev => ev.id === editId && ev.editable); // 月の表示で開いたときは、月の予定の中から探す
       if (target) openEditForm(target);
     }
 
