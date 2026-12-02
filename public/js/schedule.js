@@ -562,11 +562,11 @@ function renderGridTabs() {
     } else if (state.gridTab === 'yoshimura') {
       roomsLink.style.display = '';
       roomsLink.href = 'rooms.html?view=yoshimura';
-      roomsLink.textContent = '吉村一建設会議室の空きを確認し予約する →';
+      roomsLink.textContent = '会議室カレンダーを見て予約する →';
     } else {
       roomsLink.style.display = '';
       roomsLink.href = 'rooms.html';
-      roomsLink.textContent = 'ゆめすみか展示場の空きを確認し予約する →';
+      roomsLink.textContent = '展示場カレンダーを見て予約する →';
     }
   }
   // 「吉村一建設スタッフ予定へ」「ゆめすみかスタッフ予定へ」は、切り替えに関わらず常に2つとも表示する(上の操作行。ユーザー指示 2026-10-10)
