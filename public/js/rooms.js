@@ -31,7 +31,7 @@ const V_SITES = VIEW === 'yoshimura' ? YOSHIMURA_GROUPS : VIEW === 'cars' ? CAR_
 const V_ROOMS = VIEW === 'yoshimura' ? YOSHIMURA_ROOMS.map(r => ({ ...r, site: r.group }))
   : VIEW === 'cars' ? CARS.map(r => ({ ...r, site: r.group }))
   : ROOMS;
-const V_SITE_LABEL = VIEW === 'yoshimura' ? '区分け' : VIEW === 'cars' ? '部門' : '拠点';
+const V_SITE_LABEL = VIEW === 'yoshimura' ? '拠点' : VIEW === 'cars' ? '部門' : '拠点';
 const V_ITEM_LABEL = VIEW === 'cars' ? '社用車' : '会議室'; // 画面表示文言(社用車ビューでは「会議室」を言い換える)
 const V_UNIT = VIEW === 'cars' ? '台' : '室'; // 数え方(社用車は「台」)
 function vSiteRooms(siteId) { return V_ROOMS.filter(r => r.site === siteId); }
@@ -147,8 +147,8 @@ function renderRoomTabs() {
     allTabHtml +
     `<div style="display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,1fr);gap:6px;align-self:stretch;overflow-x:auto;max-width:100%">${roomBtnsHtml}</div>` +
     `<span style="margin-left:auto;display:flex;align-items:center;gap:14px">
-      <span style="display:flex;align-items:center;gap:7px;font-size:11px;color:#6b7d8f"><span style="width:18px;height:10px;border-radius:3px;background:#f5b301"></span>主催</span>
-      <span style="display:flex;align-items:center;gap:7px;font-size:11px;color:#6b7d8f"><span style="width:18px;height:10px;border-radius:3px;background:#00d2c6"></span>参加</span>
+      <span class="rc-legend" style="display:flex;align-items:center;gap:7px;font-size:11px;color:#6b7d8f"><span style="width:18px;height:10px;border-radius:3px;background:#f5b301"></span>主催</span>
+      <span class="rc-legend" style="display:flex;align-items:center;gap:7px;font-size:11px;color:#6b7d8f"><span style="width:18px;height:10px;border-radius:3px;background:#00d2c6"></span>参加</span>
       <span style="display:flex;flex-direction:column;align-items:stretch;gap:6px">
         <a href="schedule.html" class="hv-btn-plain" style="border:1px solid #dfe8f0;background:#ffffff;color:#1c2b3a;font-weight:500;border-radius:9px;padding:8px 20px;font-size:13px;cursor:pointer;font-family:inherit;text-decoration:none;text-align:center;white-space:nowrap">← 戻る</a>
         <button id="new-booking" class="hv-btn-primary" style="border:none;background:#1e5fa8;color:#ffffff;font-weight:700;border-radius:9px;padding:8px 20px;font-size:13px;cursor:pointer;font-family:inherit;white-space:nowrap">＋ 新規予約</button>

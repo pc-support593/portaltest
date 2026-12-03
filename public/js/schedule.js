@@ -695,7 +695,7 @@ let memberSearchSeq = 0; // 検索の通し番号(古い応答を捨てる)
 // 拠点/区分け/部門 → 会議室・社用車 の順で選択する。3マスタとも roomsData.js で定義。
 const RESOURCE_TYPES = [
   { id: 'yumesumika', label: 'ゆめすみか展示場', itemLabel: '会議室', siteLabel: '拠点', sites: SITES, rooms: ROOMS },
-  { id: 'yoshimura', label: '吉村一建設会議室', itemLabel: '会議室', siteLabel: '区分け', sites: YOSHIMURA_GROUPS, rooms: YOSHIMURA_ROOMS.map(r => ({ ...r, site: r.group })) },
+  { id: 'yoshimura', label: '吉村一建設会議室', itemLabel: '会議室', siteLabel: '拠点', sites: YOSHIMURA_GROUPS, rooms: YOSHIMURA_ROOMS.map(r => ({ ...r, site: r.group })) },
   { id: 'cars', label: '社用車', itemLabel: '社用車', siteLabel: '部門', sites: CAR_GROUPS, rooms: CARS.map(r => ({ ...r, site: r.group })) }
 ];
 function resourceMaster(type) { return RESOURCE_TYPES.find(t => t.id === type) || null; }
