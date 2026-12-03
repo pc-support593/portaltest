@@ -286,7 +286,7 @@ function renderCalendar() {
       </button>`;
     }).join('');
     return `
-    <div style="display:grid;grid-template-columns:46px repeat(7,1fr)">
+    <div style="display:grid;grid-template-columns:46px repeat(7,minmax(0,1fr))">
       <button class="hv-week" data-week="${wi}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:none;border-right:1px solid #e8edf3;border-bottom:1px solid #f2f5f9;background:${sel ? '#1e5fa8' : '#f7fafd'};cursor:pointer;font-family:inherit;padding:6px 2px">
         <span style="font-size:11px;font-weight:700;color:${sel ? '#ffffff' : '#6b7d8f'};writing-mode:vertical-rl;letter-spacing:0.08em">${sel ? '月間' : `第${wi + 1}週`}</span>
       </button>
@@ -317,7 +317,7 @@ function renderCalendar() {
       </span>
     </div>
     ${weekBanner}
-    <div style="display:grid;grid-template-columns:46px repeat(7,1fr);border-bottom:1px solid #e8edf3">
+    <div style="display:grid;grid-template-columns:46px repeat(7,minmax(0,1fr));border-bottom:1px solid #e8edf3">
       <span></span>${weekdayRow}
     </div>
     ${weekRows}
