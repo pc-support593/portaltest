@@ -143,6 +143,8 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   /* 月の表示のときだけ、左右の余白を詰めてカレンダーを画面いっぱいに広げる(2026-11-30・ユーザー指示。スマホのみ) */
   #sch-wrap.month-mode { padding-left: 4px !important; padding-right: 4px !important; }
   #sch-wrap.month-mode #month-view { border-radius: 8px !important; }
+  /* 月の表示では、上の「＋予定を作成」は出さない(下の「＋選択した日の予定を作成」を使う。2026-12-03・ユーザー指示。スマホのみ) */
+  #sch-wrap.month-mode #create-event { display: none !important; }
 }
 
 /* 選んだ日の予定(スマホ幅だけ。2026-11-30・ユーザー指示) */

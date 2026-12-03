@@ -357,7 +357,7 @@ function monthDayPanelHtml(key) {
     const e = state.monthEvents[i];
     return `<div class="mv-prow" ${e.editable ? `data-month-event="${i}"` : ''} style="border-left:4px solid ${e.color};background:${e.bg}${e.editable ? ';cursor:pointer' : ''}"><span class="mv-ptime">${esc(e.isAllDay ? '終日' : (e.time || e.start || ''))}</span><span class="mv-ptitle">${esc(e.title)}</span></div>`;
   }).join('');
-  return `<div class="mv-daypanel"><div class="mv-phead">${d.getMonth() + 1}月${d.getDate()}日(${WDAYS[d.getDay()]})の予定</div>${rows || '<div class="mv-pempty">予定はありません</div>'}<button type="button" class="hv-btn-red mv-pcreate" data-month-create="${key}">＋ この日の予定を作成</button></div>`;
+  return `<div class="mv-daypanel"><div class="mv-phead">${d.getMonth() + 1}月${d.getDate()}日(${WDAYS[d.getDay()]})の予定</div>${rows || '<div class="mv-pempty">予定はありません</div>'}<button type="button" class="hv-btn-red mv-pcreate" data-month-create="${key}">＋ 選択した日の予定を作成</button></div>`;
 }
 
 /** 月のカレンダーを描く(状態の monthEvents から。純粋に描画だけ) */
