@@ -53,6 +53,15 @@
       <div id="sch-top-right" style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap">
         <!-- 会議室・社用車の予約へのリンク。右の枠(会議室・社用車の空き状況)の真上・左端。文言と行き先は、枠の切り替えに連動(schedule.js の renderGridTabs) -->
         <a href="rooms.html" id="rooms-link" class="hv-btn-red" style="border:none;background:#d64545;color:#ffffff;font-weight:700;border-radius:8px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;text-decoration:none;margin-right:auto">展示場カレンダーを見て予約する →</a>
+        <!-- スマホ幅だけ表示: 予約先のプルダウン+「空きを見る →」(2026-12-07・ユーザー指示。初期の選択はドメイン別の初期表示のまま。PCでは上のリンクを使う) -->
+        <div id="rooms-pick" style="display:none">
+          <select id="rooms-select" aria-label="空きを見る会議室・展示場・社用車">
+            <option value="yoshimura">吉村一建設会議室</option>
+            <option value="sites">ゆめすみか展示場</option>
+            <option value="cars">社用車</option>
+          </select>
+          <a id="rooms-go" href="rooms.html" class="hv-btn-red">空きを見る →</a>
+        </div>
         <a href="yoshimuraichi-schedule.html" id="yoshimura-staff-schedule-link" style="border:1px solid #dfe8f0;background:#ffffff;color:#1c2b3a;font-weight:500;border-radius:8px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;text-decoration:none;">吉村一建設スタッフ予定へ</a>
         <a href="yumesumika-schedule.html" id="staff-schedule-link" style="border:1px solid #dfe8f0;background:#ffffff;color:#1c2b3a;font-weight:500;border-radius:8px;padding:8px 16px;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;text-decoration:none;">ゆめすみかスタッフ予定へ</a>
       </div>

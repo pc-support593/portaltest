@@ -154,6 +154,7 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   #sch-wrap:not(.month-mode) #date-label { min-width: 0 !important; flex: 1 1 auto; text-align: center; font-size: 15px !important; white-space: nowrap; }
   #sch-wrap:not(.month-mode) #sch-top-right { flex-wrap: wrap; gap: 8px; }
   #sch-wrap:not(.month-mode) #sch-top-right > #rooms-link { order: 0; }
+  #sch-wrap:not(.month-mode) #sch-top-right > #rooms-pick { order: 0; flex: 1 1 100%; }
   #sch-wrap:not(.month-mode) #sch-top-right::after { content: ''; flex-basis: 100%; height: 0; order: 1; }
   #sch-wrap:not(.month-mode) #sch-top-right > #yoshimura-staff-schedule-link, #sch-wrap:not(.month-mode) #sch-top-right > #staff-schedule-link { order: 2; flex: 1 1 0; min-width: 0; text-align: center; padding: 8px 4px !important; font-size: 11.5px !important; }
   #sch-wrap.month-mode #create-event { display: none !important; }
@@ -162,7 +163,16 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   #sch-wrap.month-mode #sch-top-left, #sch-wrap.month-mode #sch-top-right { display: contents !important; }
   #sch-wrap.month-mode #view-switch { order: 1; }
   #sch-wrap.month-mode #rooms-link { order: 2; margin-right: 0 !important; }
+  #sch-wrap.month-mode #rooms-pick { order: 2; flex: 1 1 230px; }
   #sch-wrap.month-mode #yoshimura-staff-schedule-link, #sch-wrap.month-mode #staff-schedule-link { order: 3; }
+}
+
+/* スマホ幅: 予約先のプルダウン+「空きを見る →」(2026-12-07・ユーザー指示)。上の長いリンク(#rooms-link)は出さない */
+@media (max-width: 760px) {
+  #rooms-link { display: none !important; }
+  #rooms-pick { display: flex !important; align-items: center; gap: 6px; flex: 1 1 0; min-width: 0; }
+  #rooms-select { flex: 1 1 0; min-width: 0; height: 36px; border: 1px solid #dfe8f0; border-radius: 8px; background: #ffffff; color: #1c2b3a; font-size: 13px; font-weight: 700; font-family: inherit; padding: 0 6px; }
+  #rooms-go { flex: 0 0 auto; height: 36px; box-sizing: border-box; display: inline-flex; align-items: center; border: none; border-radius: 8px; background: #d64545; color: #ffffff; font-size: 12px; font-weight: 700; font-family: inherit; padding: 0 10px; white-space: nowrap; text-decoration: none; }
 }
 
 /* 選んだ日の予定(スマホ幅だけ。2026-11-30・ユーザー指示) */

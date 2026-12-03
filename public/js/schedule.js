@@ -569,6 +569,11 @@ function renderGridTabs() {
       roomsLink.textContent = '展示場カレンダーを見て予約する →';
     }
   }
+  // スマホ幅のプルダウン+「空きを見る →」(選択中のタブに連動。PCでは #rooms-link を使う)
+  const roomsGo = document.getElementById('rooms-go');
+  const roomsSel = document.getElementById('rooms-select');
+  if (roomsGo) roomsGo.href = state.gridTab === 'cars' ? 'rooms.html?view=cars' : state.gridTab === 'yoshimura' ? 'rooms.html?view=yoshimura' : 'rooms.html';
+  if (roomsSel) roomsSel.value = state.gridTab;
   // 「吉村一建設スタッフ予定へ」「ゆめすみかスタッフ予定へ」は、切り替えに関わらず常に2つとも表示する(上の操作行。ユーザー指示 2026-10-10)
   const el = document.getElementById('grid-tabs');
   if (!el) return;
@@ -584,6 +589,15 @@ function renderGridTabs() {
     loadAndRenderSiteGrid();
   }));
 }
+
+document.addEventListener('change', e => {
+  if (!e.target || e.target.id !== 'rooms-select') return;
+  const v = e.target.value;
+  if (state.gridTab === v) return;
+  state.gridTab = v; // 右の枠の空き状況も同じものに切り替える
+  renderGridTabs();
+  loadAndRenderSiteGrid();
+});
 
 async function loadAndRenderSiteGrid() {
   const el = document.getElementById('site-grid');
