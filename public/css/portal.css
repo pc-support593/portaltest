@@ -144,6 +144,18 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   #sch-wrap.month-mode { padding-left: 4px !important; padding-right: 4px !important; }
   #sch-wrap.month-mode #month-view { border-radius: 8px !important; }
   /* 月の表示では、上の「＋予定を作成」は出さない(下の「＋選択した日の予定を作成」を使う。2026-12-03・ユーザー指示。スマホのみ) */
+  #create-event { display: none !important; } /* スマホ幅では、上の「＋予定を作成」は出さない(下の「自分の予定」の見出しの右の「＋予定作成」、月の表示では「＋選択した日の予定を作成」を使う) */
+  #create-event-m { display: inline-block !important; }
+  /* 「日・週」の表示(2026-12-03・ユーザー指示): 1行目=「日・週/月」、2行目=「‹ 年月日 › 今日」を1行、3行目=予約リンク、4行目=スタッフ予定へのリンク2つを1行 */
+  #sch-wrap:not(.month-mode) #sch-top-left { gap: 8px; }
+  #sch-wrap:not(.month-mode) #sch-top-left > * { order: 2; }
+  #sch-wrap:not(.month-mode) #sch-top-left > #view-switch { order: 0; }
+  #sch-wrap:not(.month-mode) #sch-top-left::after { content: ''; flex-basis: 100%; height: 0; order: 1; }
+  #sch-wrap:not(.month-mode) #date-label { min-width: 0 !important; flex: 1 1 auto; text-align: center; font-size: 15px !important; white-space: nowrap; }
+  #sch-wrap:not(.month-mode) #sch-top-right { flex-wrap: wrap; gap: 8px; }
+  #sch-wrap:not(.month-mode) #sch-top-right > #rooms-link { order: 0; }
+  #sch-wrap:not(.month-mode) #sch-top-right::after { content: ''; flex-basis: 100%; height: 0; order: 1; }
+  #sch-wrap:not(.month-mode) #sch-top-right > #yoshimura-staff-schedule-link, #sch-wrap:not(.month-mode) #sch-top-right > #staff-schedule-link { order: 2; flex: 1 1 0; min-width: 0; text-align: center; padding: 8px 4px !important; font-size: 11.5px !important; }
   #sch-wrap.month-mode #create-event { display: none !important; }
   /* 月の表示では、予約リンク(会議室カレンダー等)を「日・週/月」ボタンの右横へ。左右のまとまりを解いて1行に並べ、スタッフ予定へのリンクは次の行(2026-12-03・ユーザー指示。スマホのみ) */
   #sch-wrap.month-mode #sch-top { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px 10px; }

@@ -1462,15 +1462,18 @@ async function autoRefresh() {
     document.getElementById('next-day').addEventListener('click', () => shiftDay(1));
     document.getElementById('today-btn').addEventListener('click', () => { state.date = new Date(); render(); });
 
-    const createBtn = document.getElementById('create-event');
-    if (Auth.mode === 'entra') {
-      createBtn.addEventListener('click', openCreateForm);
-    } else {
-      createBtn.disabled = true;
-      createBtn.title = 'devモードでは予定を作成できません';
-      createBtn.style.opacity = '0.5';
-      createBtn.style.cursor = 'not-allowed';
-    }
+    // 「＋予定を作成」は2つ(PC=上の操作行、スマホ=「自分の予定」の見出しの右)。同じ動きをつける
+    [document.getElementById('create-event'), document.getElementById('create-event-m')].forEach(createBtn => {
+      if (!createBtn) return;
+      if (Auth.mode === 'entra') {
+        createBtn.addEventListener('click', openCreateForm);
+      } else {
+        createBtn.disabled = true;
+        createBtn.title = 'devモードでは予定を作成できません';
+        createBtn.style.opacity = '0.5';
+        createBtn.style.cursor = 'not-allowed';
+      }
+    });
 
     // スマホ幅(760px以下)は、最初から「月」の表示で開く(2026-11-30・ユーザー指示。トップからの ?edit= で来た場合も同じ。選び直した表示は覚えない=開き直すと月から)。PC幅は「日・週」
     if (isMobileWidth()) await setView('month'); else await render();
