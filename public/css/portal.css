@@ -185,5 +185,27 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   .staff-nav #today-btn { padding: 6px 8px !important; flex: 0 0 auto; white-space: nowrap; }
 }
 
+/* rooms.html 月のカレンダーの簡易表示(2026-12-04・ユーザー指示。schedule.html の月表示と同じ作り) */
+.rc-ev { display: flex; align-items: baseline; gap: 4px; padding: 1px 5px; border-radius: 4px; font-size: 11px; line-height: 1.5; min-width: 0; overflow: hidden; white-space: nowrap; color: #ffffff; }
+.rc-time { font-weight: 700; font-size: 10px; flex-shrink: 0; opacity: .93; }
+.rc-title { overflow: hidden; text-overflow: ellipsis; min-width: 0; font-weight: 500; }
+.rc-more { font-size: 11px; font-weight: 700; color: #1e5fa8; padding: 0 5px; }
+.rc-daypanel { display: none; }
+@media (max-width: 760px) {
+  /* スマホ幅: 7列が細いため、件名の頭の数文字だけ小さく出す(時刻は出さない)。全文は、下の「選んだ日の予約」 */
+  .rc-compact .hv-cell { min-height: 78px !important; padding: 3px 1px 4px !important; gap: 1px !important; }
+  .rc-compact .rc-ev { padding: 0 1px; border-left-width: 2px !important; font-size: 9px; line-height: 1.35; }
+  .rc-compact .rc-time, .rc-compact .rc-cnt { display: none !important; }
+  .rc-compact .rc-more { font-size: 10px; padding: 0 2px; }
+  .rc-compact .hv-cell.rc-sel { box-shadow: inset 0 0 0 2px #1e5fa8; }
+  .rc-compact .rc-daypanel { display: flex; flex-direction: column; gap: 6px; padding: 12px 10px 14px; border-top: 1px solid #e8edf3; }
+  .rc-phead { font-size: 14px; font-weight: 700; color: #1c2b3a; }
+  .rc-prow { display: flex; flex-direction: column; gap: 2px; padding: 7px 10px; border-radius: 6px; color: #ffffff; }
+  .rc-pmeta { font-size: 11px; font-weight: 700; opacity: .95; overflow-wrap: anywhere; }
+  .rc-ptitle { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+  .rc-pempty { font-size: 13px; color: #8a99a8; padding: 4px 2px; }
+  .rc-popen { height: 44px; border: none; border-radius: 8px; background: #d64545; color: #ffffff; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; margin-top: 4px; }
+}
+
 /* 赤いボタン(2026-11-17・ユーザー指示。スケジュール画面の「予定を作成」「…を予約→」) */
 .hv-btn-red:hover { background: #b83232 !important; }

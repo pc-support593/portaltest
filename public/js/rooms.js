@@ -185,6 +185,9 @@ function buildCells() {
   return cells;
 }
 
+/** スマホ幅か(portal.css の 760px と同じ) */
+function isMobileWidth() { return window.matchMedia('(max-width: 760px)').matches; }
+
 function renderCalendar() {
   const el = document.getElementById('calendar-card');
   const isAll = state.room === '__all';
@@ -205,6 +208,46 @@ function renderCalendar() {
     `<span style="padding:9px 0;text-align:center;font-size:12px;font-weight:700;color:${i === 6 ? '#c05a5a' : i === 5 ? '#2f6f8f' : '#6b7d8f'}">${l}</span>`
   ).join('');
 
+  // その日の予約(全ての会議室のときは、会議室ごとの色を付けて開始順に)
+  const dayBks = d => {
+    if (isAll) {
+      const out = [];
+      rooms.forEach(r => viewBookingsFor(r.id, d, state.bookings).forEach(b => out.push({ ...b, roomName: r.name, roomColor: r.color })));
+      out.sort((x, yb) => x.start.localeCompare(yb.start));
+      return out;
+    }
+    return viewBookingsFor(room && vRoomById(state.room) ? state.room : rooms[0].id, d, state.bookings);
+  };
+  // 自分で変更・取消できる予約か。デザインサンプル・旧データは誰でも編集可能(ユーザー指示 2026-08-20)。
+  // 2026-08-24以降の実予約(b.editable===false)は主催者本人のみ(Exchangeが強制)。日をまたぐ予約(multiDay)は変更フォームを開かない(取消はその日の一覧から。2026-11-11)
+  const bkOwn = b => !!b.user && b.editable !== false && !b.multiDay;
+  // 月間表示(週を選んでいないとき)は、schedule.html の月表示と同じ簡易表示(2026-12-04・ユーザー指示): 1日に3件まで・時間+件名を1行・超えた分は「+N件」。
+  // 詳しい内容(会議室名・予約者・バッジ)は、日をクリックして開く日別の一覧と、スマホ幅の下の一覧で見る。週を選んだときは、従来のフル表示
+  const compact = !weekMode;
+  const MAX_CHIPS = 3;
+  const compactChips = bks => {
+    const shown = bks.slice(0, MAX_CHIPS).map(b => {
+      const rc = b.roomColor || room.color;
+      const own = bkOwn(b);
+      return `<span class="rc-ev" ${own ? `data-chip-edit="${esc(b.id)}" ` : ''}title="${esc(`${b.start}–${b.end} ${b.roomName || room.name} ${b.owner || ''} ${b.title}`)}${own ? '(クリックで変更・取消)' : ''}" style="background:${rc};border-left:3px solid ${barColor(b, rc)}${own ? ';cursor:pointer' : ''}${b.pending ? ';opacity:0.65' : ''}"><span class="rc-time">${esc(b.start)}</span><span class="rc-title">${esc(b.title)}</span></span>`;
+    }).join('');
+    const more = bks.length > MAX_CHIPS ? `<span class="rc-more">+${bks.length - MAX_CHIPS}件</span>` : '';
+    return shown + more;
+  };
+  // スマホ幅の下の一覧(選んだ日の予約。CSSで、スマホ幅だけ表示)。選んだ日が無いときは、今月なら今日・それ以外は1日
+  const ymPrefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const panelDayNum = state.panelDay && state.panelDay.startsWith(ymPrefix) ? Number(state.panelDay.slice(8)) : (today.getFullYear() === y && today.getMonth() === m ? today.getDate() : 1);
+  const panelKey = `${ymPrefix}-${String(panelDayNum).padStart(2, '0')}`;
+  const panelHtml = () => {
+    const pd = new Date(y, m, panelDayNum);
+    const rows = dayBks(pd).map(b => {
+      const rc = b.roomColor || room.color;
+      const own = bkOwn(b);
+      return `<div class="rc-prow" ${own ? `data-chip-edit="${esc(b.id)}" ` : ''}style="background:${rc};border-left:4px solid ${barColor(b, rc)}${own ? ';cursor:pointer' : ''}${b.pending ? ';opacity:0.65' : ''}"><span class="rc-pmeta">${esc(b.start)}–${esc(b.end)} / ${esc(b.roomName || room.name)} ${statusBadge(b)}${extraBadgeHtml(b)} ${esc(b.owner || '')}</span><span class="rc-ptitle">${esc(b.title)}</span></div>`;
+    }).join('');
+    return `<div class="rc-daypanel"><div class="rc-phead">${m + 1}月${panelDayNum}日(${['日', '月', '火', '水', '木', '金', '土'][pd.getDay()]})の予約</div>${rows || '<div class="rc-pempty">予約はありません</div>'}<button type="button" class="hv-btn-red rc-popen" data-open-day="${panelKey}">＋ 選択した日の予約を作成</button></div>`;
+  };
+
   const weekRows = visibleWeeks.map(wi => {
     const days = cells.slice(wi * 7, wi * 7 + 7);
     const sel = weekMode;
@@ -212,23 +255,15 @@ function renderCalendar() {
       const inMonth = d.getMonth() === m;
       const isToday = d.toDateString() === today.toDateString();
       const dow = d.getDay();
-      let bks = [];
-      if (inMonth) {
-        if (isAll) {
-          rooms.forEach(r => viewBookingsFor(r.id, d, state.bookings).forEach(b => bks.push({ ...b, roomName: r.name, roomColor: r.color })));
-          bks.sort((x, yb) => x.start.localeCompare(yb.start));
-        } else {
-          bks = viewBookingsFor(room && vRoomById(state.room) ? state.room : rooms[0].id, d, state.bookings);
-        }
-      }
+      const bks = inMonth ? dayBks(d) : [];
       const bg = !inMonth ? '#fbfcfd' : dow === 0 ? '#fdf7f7' : dow === 6 ? '#f7fafd' : '#ffffff';
       const dateColor = !inMonth ? '#c5cfda' : isToday ? '#ffffff' : dow === 0 ? '#c05a5a' : dow === 6 ? '#2f6f8f' : '#1c2b3a';
-      const chips = bks.map(b => {
+      const fullChips = bks.map(b => {
         const rc = b.roomColor || room.color;
         // デザインサンプル・旧データは誰でも編集可能(ユーザー指示 2026-08-20)。
         // 2026-08-24以降の実予約(b.editable===false)は主催者本人のみ(Exchangeが強制)
         // 日をまたぐ予約(multiDay)は、変更フォームを開かない(1日の中の時刻しか扱えないため。取消はその日の一覧から行える。2026-11-11)
-        const own = !!b.user && b.editable !== false && !b.multiDay;
+        const own = bkOwn(b);
         return `
         <span ${own ? `data-chip-edit="${esc(b.id)}" title="クリックで変更・取消" ` : ''}style="display:flex;flex-direction:column;background:${rc};border-left:4px solid ${barColor(b, rc)};border-radius:4px;padding:4px 7px;line-height:1.35${own ? ';cursor:pointer' : ''}${b.pending ? ';opacity:0.65' : ''}">
           <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
@@ -240,11 +275,12 @@ function renderCalendar() {
           <span style="font-size:11px;font-weight:500;color:#ffffff;word-break:normal;overflow-wrap:break-word">${esc(b.title)}</span>
         </span>`;
       }).join('');
+      const chips = compact ? compactChips(bks) : fullChips;
       return `
-      <button class="hv-cell" ${inMonth ? `data-date="${isoDate(d)}"` : ''} style="display:flex;flex-direction:column;gap:4px;align-items:stretch;min-height:118px;border:none;border-right:1px solid #f2f5f9;border-bottom:1px solid #f2f5f9;background:${bg};padding:7px 8px;cursor:pointer;text-align:left;font-family:inherit">
+      <button class="hv-cell${compact && inMonth && isoDate(d) === panelKey ? ' rc-sel' : ''}" ${inMonth ? `data-date="${isoDate(d)}"` : ''} style="display:flex;flex-direction:column;gap:4px;align-items:stretch;min-height:118px;border:none;border-right:1px solid #f2f5f9;border-bottom:1px solid #f2f5f9;background:${bg};padding:7px 8px;cursor:pointer;text-align:left;font-family:inherit">
         <span style="display:flex;align-items:center;gap:6px">
           <span style="font-size:13px;font-weight:700;color:${dateColor};background:${isToday ? '#1e5fa8' : 'transparent'};border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center">${d.getDate()}</span>
-          <span style="font-size:10px;color:#a8b5c2;margin-left:auto">${inMonth && bks.length ? `${bks.length}件` : ''}</span>
+          <span class="rc-cnt" style="font-size:10px;color:#a8b5c2;margin-left:auto">${inMonth && bks.length ? `${bks.length}件` : ''}</span>
         </span>
         ${chips}
       </button>`;
@@ -285,7 +321,9 @@ function renderCalendar() {
       <span></span>${weekdayRow}
     </div>
     ${weekRows}
+    ${compact ? panelHtml() : ''}
     ${calendarFooterHtml()}`;
+  el.classList.toggle('rc-compact', compact);
 
   const shift = n => {
     const d = new Date(y, m + n, 1);
@@ -319,12 +357,19 @@ function renderCalendar() {
     render();
   }));
   el.querySelectorAll('[data-date]').forEach(b => b.addEventListener('click', () => {
+    if (compact && isMobileWidth()) { state.panelDay = b.dataset.date; renderCalendar(); return; } // スマホ幅の月間表示: 下の一覧にその日を出す(日別の一覧・予約の作成は、一覧のボタンから)
     const [yy, mm, dd] = b.dataset.date.split('-').map(Number);
+    state.day = { y: yy, m: mm - 1, d: dd };
+    renderModals();
+  }));
+  el.querySelectorAll('[data-open-day]').forEach(b => b.addEventListener('click', () => {
+    const [yy, mm, dd] = b.dataset.openDay.split('-').map(Number);
     state.day = { y: yy, m: mm - 1, d: dd };
     renderModals();
   }));
   // 自分の予約チップはクリックで直接「変更・取消」フォームを開く(セルの日別ポップアップより優先)
   el.querySelectorAll('[data-chip-edit]').forEach(chip => chip.addEventListener('click', e => {
+    if (compact && isMobileWidth() && chip.classList.contains('rc-ev')) return; // スマホ幅の枠の中の細い帯は、タップでその日を選ぶ(変更は、下の一覧の予約から)
     e.stopPropagation();
     openEditBooking(chip.dataset.chipEdit);
   }));
