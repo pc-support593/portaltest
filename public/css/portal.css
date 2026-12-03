@@ -177,5 +177,13 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   .mv-pcreate { height: 44px; border: none; border-radius: 8px; background: #d64545; color: #ffffff; font-size: 14px; font-weight: 700; font-family: inherit; cursor: pointer; margin-top: 4px; }
 }
 
+/* スタッフ予定2ページ(吉村一建設・ゆめすみか)のスマホ幅: 「‹ 期間 › 今日」を1行に収める(2026-12-03・ユーザー指示) */
+@media (max-width: 760px) {
+  .staff-nav { flex-wrap: nowrap !important; gap: 6px !important; }
+  .staff-nav #prev-day, .staff-nav #next-day { width: 30px !important; height: 30px !important; flex: 0 0 auto; }
+  .staff-nav #date-label { min-width: 0 !important; flex: 1 1 auto; font-size: 11.5px !important; white-space: nowrap; text-align: center; }
+  .staff-nav #today-btn { padding: 6px 8px !important; flex: 0 0 auto; white-space: nowrap; }
+}
+
 /* 赤いボタン(2026-11-17・ユーザー指示。スケジュール画面の「予定を作成」「…を予約→」) */
 .hv-btn-red:hover { background: #b83232 !important; }
