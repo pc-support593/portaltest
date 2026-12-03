@@ -145,6 +145,12 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   #sch-wrap.month-mode #month-view { border-radius: 8px !important; }
   /* 月の表示では、上の「＋予定を作成」は出さない(下の「＋選択した日の予定を作成」を使う。2026-12-03・ユーザー指示。スマホのみ) */
   #sch-wrap.month-mode #create-event { display: none !important; }
+  /* 月の表示では、予約リンク(会議室カレンダー等)を「日・週/月」ボタンの右横へ。左右のまとまりを解いて1行に並べ、スタッフ予定へのリンクは次の行(2026-12-03・ユーザー指示。スマホのみ) */
+  #sch-wrap.month-mode #sch-top { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  #sch-wrap.month-mode #sch-top-left, #sch-wrap.month-mode #sch-top-right { display: contents !important; }
+  #sch-wrap.month-mode #view-switch { order: 1; }
+  #sch-wrap.month-mode #rooms-link { order: 2; margin-right: 0 !important; }
+  #sch-wrap.month-mode #yoshimura-staff-schedule-link, #sch-wrap.month-mode #staff-schedule-link { order: 3; }
 }
 
 /* 選んだ日の予定(スマホ幅だけ。2026-11-30・ユーザー指示) */
