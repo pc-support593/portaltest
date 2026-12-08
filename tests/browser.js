@@ -115,6 +115,15 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     await br.evaluate("applyLayout({ left: ['tools','policies','today'], right: ['links','schedule','news','tasks'], custom: true })");
     check('便利なツール(スマホ): 並べ替えた人でも表示しない', await br.evaluate("getComputedStyle(document.getElementById('sec-tools')).display === 'none'"));
 
+    // ---- ITサポート(2026-12-08): TOPの上部。電話は押して発信できる。Formsは準備中。PC・スマホとも表示 ----
+    await br.open(`${sb.base}/index.html`, 1280);
+    check('ITサポート(PC): 表示され、あいさつの下・各枠(お知らせ)の上にある', await br.evaluate("(() => { const s = document.getElementById('it-support'), n = document.getElementById('sec-news'); return !!s && s.getBoundingClientRect().height > 0 && s.getBoundingClientRect().bottom <= n.getBoundingClientRect().top; })()"));
+    check('ITサポート: 電話番号は tel: リンク(ハイフンなし)・受付時間と伝える内容がある', await br.evaluate("(() => { const a = document.getElementById('it-support-tel'), t = document.getElementById('it-support').textContent; return a.getAttribute('href') === 'tel:0120160510' && /0120-160-510/.test(a.textContent) && /9:00〜17:30/.test(t) && /072-235-0488/.test(t) && /来夢エンジニア・ゆめすみか/.test(t); })()"));
+    check('ITサポート: Formsは準備中(リンクではない)・NTTのPDF2件は別タブで開く', await br.evaluate("(() => { const f = document.getElementById('it-support-form'), p = [...document.querySelectorAll('#it-support a[href$=\".pdf\"]')]; return f.tagName === 'SPAN' && /準備中/.test(f.textContent) && p.length === 2 && p.every(a => a.target === '_blank' && /noopener/.test(a.rel) && a.href.startsWith('https://www.ntt.com/')); })()"));
+    check('ITサポート(PC): 並べ替えの対象外(data-section なし)', await br.evaluate("!document.getElementById('it-support').hasAttribute('data-section')"));
+    await br.open(`${sb.base}/index.html`, 390);
+    check('ITサポート(スマホ390px): 表示され、横にはみ出さない', await br.evaluate("(() => { const s = document.getElementById('it-support'), r = s.getBoundingClientRect(); return r.height > 0 && r.right <= document.documentElement.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1; })()"));
+
     // ---- お知らせ: 固定/重要が先頭・NEW・期限切れは出さない ----
     const today = iso(new Date());
     await api('POST', '/api/admin/news', { tag: 'お知らせ', title: 'N-通常新しい', date: today });
