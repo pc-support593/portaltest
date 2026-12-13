@@ -525,10 +525,16 @@ function setupPortalHeader() {
   }).join('');
 }
 
-/** 「管理」メニューは Portal.Admin ロールを持つ人にだけ表示する(実際の操作はサーバー側でも強制される) */
+/** 管理画面を開ける人: Portal.Admin、またはお知らせ編集担当(Portal.NewsEditor。2026-12-14)。実際の操作はサーバー側で種類ごとに強制される */
+function canOpenAdmin(user) {
+  const r = (user && user.roles) || [];
+  return r.includes('Portal.Admin') || r.includes('Portal.NewsEditor');
+}
+
+/** 「管理」メニューは、管理画面を開ける人(Portal.Admin / Portal.NewsEditor)にだけ表示する(実際の操作はサーバー側でも強制される) */
 function showPortalAdminLink(user) {
   const link = document.getElementById('admin-nav-link');
-  if (link && (user.roles || []).includes('Portal.Admin')) link.style.display = '';
+  if (link && canOpenAdmin(user)) link.style.display = '';
   // 「スタッフ予定」メニューは、ご自身の会社のページを開く(@yumesumika.com→ゆめすみか、それ以外→吉村一建設)
   const staffHref = String(user.email || '').toLowerCase().endsWith('@yumesumika.com')
     ? 'yumesumika-schedule.html' : 'yoshimuraichi-schedule.html';

@@ -74,7 +74,8 @@ const MOCK_ME = {
   name: '佐藤 美咲',
   dept: '営業企画部',
   email: 'm-sato@yoshimuraichi.com',
-  roles: ['Portal.Admin']
+  // devモード専用。既定は管理者。権限ごとの動作確認(テスト)のため、環境変数 DEV_ROLES(カンマ区切り。空なら権限なし)で差し替えられる。entraモードでは使わない
+  roles: String(process.env.DEV_ROLES ?? 'Portal.Admin').split(',').map(s => s.trim()).filter(Boolean)
 };
 
 // ---- entraモード: アクセストークン検証(docs/entra-setup.md §4) ----
@@ -237,6 +238,25 @@ function isSafeUrl(url) {
 function requireAdmin(req, res) {
   if (!(me(req).roles || []).includes('Portal.Admin')) {
     res.status(403).json({ error: 'Portal.Admin ロールが必要です' });
+    return false;
+  }
+  return true;
+}
+
+/** お知らせ(news)の編集担当(2026-12-14・ユーザー指示)。アプリロール Portal.NewsEditor(Entra IDで個人またはグループに付与)。
+    お知らせの追加・変更・削除と、お知らせへの添付だけを許可する。ほかの種類(全社スケジュール・リンク等)と管理画面の専用タブは Portal.Admin だけ */
+const NEWS_EDITOR_ROLE = 'Portal.NewsEditor';
+const NEWS_EDITOR_KINDS = ['news'];
+
+/** 種類(kind)の追加・変更・削除ができるか。Portal.Admin は全種類、Portal.NewsEditor は news だけ */
+function canEditKind(roles, kind) {
+  const r = roles || [];
+  return r.includes('Portal.Admin') || (r.includes(NEWS_EDITOR_ROLE) && NEWS_EDITOR_KINDS.includes(kind));
+}
+
+function requireKindEditor(req, res, kind) {
+  if (!canEditKind(me(req).roles, kind)) {
+    res.status(403).json({ error: 'この操作には Portal.Admin ロール(お知らせは Portal.NewsEditor でも可)が必要です' });
     return false;
   }
   return true;
@@ -424,8 +444,8 @@ function readRawBody(req, res, next) {
 
 app.post('/api/attachments', readRawBody, async (req, res, next) => {
   try {
-  if (!requireAdmin(req, res)) return;
   const kind = String(req.query.kind || '');
+  if (!requireKindEditor(req, res, kind)) return; // 添付先の種類で判定(お知らせへの添付は Portal.NewsEditor も可)
   const itemId = Number(req.query.itemId);
   if (!ATTACH_KINDS.includes(kind) || !Number.isInteger(itemId)) return res.status(400).json({ error: '添付先が不正です' });
   if (!db.prepare(`SELECT 1 FROM ${kind} WHERE id = ?`).get(itemId)) return res.status(404).json({ error: '添付先が見つかりません' });
@@ -456,8 +476,9 @@ app.post('/api/attachments', readRawBody, async (req, res, next) => {
 });
 
 app.delete('/api/attachments/:id', (req, res) => {
-  if (!requireAdmin(req, res)) return;
   const id = String(req.params.id);
+  const att = db.prepare('SELECT kind FROM attachments WHERE id = ?').get(id);
+  if (!requireKindEditor(req, res, att ? att.kind : '')) return; // 添付先の種類で判定(存在しない添付は、管理者のみ404まで進む)
   const info = db.prepare('DELETE FROM attachments WHERE id = ?').run(id);
   if (info.changes === 0) return res.status(404).json({ error: 'not found' });
   db.prepare('DELETE FROM attachment_texts WHERE attachment_id = ?').run(id); // 検索用の文字も一緒に消す
@@ -728,7 +749,7 @@ app.get('/api/admin/:kind', (req, res) => {
 
 app.post('/api/admin/:kind', (req, res) => {
   const kind = kindOf(req, res); if (!kind) return;
-  if (!requireAdmin(req, res)) return;
+  if (!requireKindEditor(req, res, kind)) return;
   const row = pickFields(kind, req.body || {});
   if (!hasAnyInput(row)) {
     return res.status(400).json({ error: 'いずれかの項目を入力してください' });
@@ -746,7 +767,7 @@ app.post('/api/admin/:kind', (req, res) => {
 
 app.put('/api/admin/:kind/:id', (req, res) => {
   const kind = kindOf(req, res); if (!kind) return;
-  if (!requireAdmin(req, res)) return;
+  if (!requireKindEditor(req, res, kind)) return;
   const id = Number(req.params.id);
   const row = pickFields(kind, req.body || {});
   if (!hasAnyInput(row)) {
@@ -784,7 +805,7 @@ app.put('/api/admin/:kind/:id', (req, res) => {
 
 app.delete('/api/admin/:kind/:id', (req, res) => {
   const kind = kindOf(req, res); if (!kind) return;
-  if (!requireAdmin(req, res)) return;
+  if (!requireKindEditor(req, res, kind)) return;
   const info = db.prepare(`DELETE FROM ${kind} WHERE id = ?`).run(Number(req.params.id));
   if (info.changes === 0) return res.status(404).json({ error: 'not found' });
   if (ATTACH_KINDS.includes(kind)) deleteAttachmentsFor(kind, Number(req.params.id)); // 添付ファイルも一緒に消す

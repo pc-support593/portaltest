@@ -143,6 +143,7 @@ const CONFIG = {
 
 const state = {
   tab: 'news',
+  newsOnly: false, // Portal.NewsEditor だけの人(お知らせのタブだけ出す)。init で設定
   data: { news: [], schedule: [], links: [], policies: [], tools: [], guide: [] },
   draft: null,    // 編集中の1件(null でモーダル閉)
   editId: null    // 編集対象のid(null で新規)
@@ -419,7 +420,7 @@ async function loadAll() {
 
 function renderTabs() {
   const el = document.getElementById('tab-row');
-  const configButtons = Object.keys(CONFIG).map(k => {
+  const configButtons = Object.keys(CONFIG).filter(k => !state.newsOnly || k === 'news').map(k => {
     const sel = k === state.tab;
     return `
     <button class="hv-site" data-tab="${k}" style="display:flex;align-items:baseline;gap:7px;border:1px solid ${sel ? '#1e5fa8' : '#dfe8f0'};background:${sel ? '#1e5fa8' : '#ffffff'};color:${sel ? '#ffffff' : '#1c2b3a'};font-weight:700;border-radius:9px;padding:11px 20px;font-size:13px;cursor:pointer;font-family:inherit">
@@ -427,7 +428,7 @@ function renderTabs() {
       <span style="font-size:11px;font-weight:500;color:${sel ? '#bcd4ef' : '#8a99a8'}">${(state.data[k] || []).length}件</span>
     </button>`;
   }).join('');
-  const bespokeButtons = BESPOKE_TABS.map(t => {
+  const bespokeButtons = (state.newsOnly ? [] : BESPOKE_TABS).map(t => {
     const sel = t.id === state.tab;
     return `
     <button class="hv-site" data-tab="${t.id}" style="border:1px solid ${sel ? '#1e5fa8' : '#dfe8f0'};background:${sel ? '#1e5fa8' : '#ffffff'};color:${sel ? '#ffffff' : '#1c2b3a'};font-weight:700;border-radius:9px;padding:11px 20px;font-size:13px;cursor:pointer;font-family:inherit">${esc(t.label)}</button>`;
@@ -635,13 +636,15 @@ function render() {
 (async function init() {
   try {
     const user = await Auth.init();
-    // URLを直接開かれた場合の保護(表示のみ。実際のCRUD操作はサーバー側requireAdminで強制済み)
-    if (!(user.roles || []).includes('Portal.Admin')) {
+    // URLを直接開かれた場合の保護(表示のみ。実際のCRUD操作はサーバー側で種類ごとに強制済み)
+    if (!canOpenAdmin(user)) {
       document.getElementById('tab-row').style.display = 'none';
       document.querySelector('#tab-row').parentElement.querySelector('section').innerHTML =
-        '<div style="padding:48px 24px;text-align:center;font-size:14px;color:#6b7d8f">この画面は Entra ID のアプリロール「Portal.Admin」を持つユーザーのみ利用できます。</div>';
+        '<div style="padding:48px 24px;text-align:center;font-size:14px;color:#6b7d8f">この画面は Entra ID のアプリロール「Portal.Admin」(お知らせは「Portal.NewsEditor」)を持つユーザーのみ利用できます。</div>';
       return;
     }
+    // お知らせ編集担当(Portal.NewsEditor)だけの人には、お知らせのタブだけを出す(2026-12-14)
+    if (!(user.roles || []).includes('Portal.Admin')) state.newsOnly = true;
     await loadAll();
     render();
   } catch (e) {

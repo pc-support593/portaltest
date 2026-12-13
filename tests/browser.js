@@ -381,6 +381,30 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       await br.open(`${sbk.base}/organization.html`, 1280);
       check('社員名簿: キーありでは出勤状況ボタンが右上に表示される', await br.evaluate("(() => { const a = document.querySelector('[data-feature=attendance]'); return !!a && a.offsetParent !== null && a.getBoundingClientRect().right > innerWidth - 100; })()"));
     } finally { await sbk.stop(); }
+
+    // ---- お知らせ編集担当(Portal.NewsEditor。2026-12-14): 管理画面はお知らせのタブだけ。「管理」メニューは出る ----
+    await br.open(sb.base + '/admin.html', 1280, 900, "document.querySelectorAll('#tab-row [data-tab]').length > 0");
+    check('管理者: 管理画面のタブは、お知らせ以外(全社スケジュール・組織図の役職など)も出る', await br.evaluate("document.querySelectorAll('#tab-row [data-tab]').length >= 8"));
+    const sbn = await startSandbox({ DEV_ROLES: 'Portal.NewsEditor' });
+    try {
+      await br.open(`${sbn.base}/admin.html`, 1280, 900, "document.querySelectorAll('#tab-row [data-tab]').length > 0");
+      check('お知らせ編集担当: 管理画面のタブはお知らせだけ・「＋ 新規追加」は出る', await br.evaluate("(() => { const t = [...document.querySelectorAll('#tab-row [data-tab]')]; return t.length === 1 && t[0].dataset.tab === 'news' && !!document.getElementById('add-new'); })()"));
+      await br.evaluate("document.getElementById('add-new').click()");
+      await sleep(300);
+      check('お知らせ編集担当: お知らせの追加画面が開く(重要・固定の設定欄がある)', await br.evaluate("(() => { const t = document.body.textContent; return t.includes('固定') && !!document.querySelector('#modal-root input, #modal-root textarea'); })()"));
+      await br.open(`${sbn.base}/index.html`, 1280, 900, "document.getElementById('admin-nav-link')");
+      await sleep(600);
+      check('お知らせ編集担当: 「管理」メニューが表示される', await br.evaluate("(() => { const a = document.getElementById('admin-nav-link'); return !!a && getComputedStyle(a).display !== 'none'; })()"));
+    } finally { await sbn.stop(); }
+    const sb0 = await startSandbox({ DEV_ROLES: '' });
+    try {
+      await br.open(`${sb0.base}/index.html`, 1280, 900, "document.getElementById('greeting') && document.getElementById('greeting').textContent.length > 0");
+      await sleep(600);
+      check('権限なし: 「管理」メニューは表示されない', await br.evaluate("(() => { const a = document.getElementById('admin-nav-link'); return !a || getComputedStyle(a).display === 'none'; })()"));
+      await br.open(`${sb0.base}/admin.html`, 1280);
+      await sleep(600);
+      check('権限なし: 管理画面を直接開いても、案内文だけが出る(タブは出ない)', await br.evaluate("document.getElementById('tab-row').style.display === 'none' && /Portal\\.NewsEditor/.test(document.body.textContent)"));
+    } finally { await sb0.stop(); }
   } finally {
     await br.close();
     await sb.stop();

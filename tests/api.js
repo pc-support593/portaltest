@@ -310,5 +310,36 @@ const files = {
     check('jinjerキーあり: attendance.html が配信される', (await fetch(B + '/attendance.html')).status === 200);
     check('jinjerキーあり: 月間の休み表(shift-table.html・js)が配信される。来月・形式不正は400(jinjerを呼ばない)', (await fetch(B + '/shift-table.html')).status === 200 && (await fetch(B + '/js/shiftTable.js')).status === 200 && (await json('GET', '/api/shift-table?month=2999-01')).status === 400 && (await json('GET', '/api/shift-table?month=abc')).status === 400);
   } finally { await sb2.stop(); }
+
+  // お知らせ編集担当(Portal.NewsEditor。2026-12-14): お知らせの追加・変更・削除と、お知らせへの添付だけができる。ほかは管理者(Portal.Admin)のみ
+  const sbN = await startSandbox({ DEV_ROLES: 'Portal.NewsEditor' });
+  try {
+    B = sbN.base;
+    check('お知らせ編集担当: /api/me の roles', JSON.stringify((await json('GET', '/api/me')).data.roles) === '["Portal.NewsEditor"]');
+    const nw = await json('POST', '/api/admin/news', { tag: 'お知らせ', title: 'N-編集担当が追加', date: '2026-12-14', pinned: '1' });
+    check('お知らせ編集担当: お知らせを追加できる(固定表示も可)', nw.status === 200 && Number.isInteger(nw.data.id));
+    check('お知らせ編集担当: お知らせを変更できる(重要・固定の設定)', (await json('PUT', `/api/admin/news/${nw.data.id}`, { tag: '重要', title: 'N-編集担当が変更', date: '2026-12-14', pinned: '1' })).status === 200);
+    const nup = await up('news', nw.data.id, '案内.pdf', files.pdf);
+    check('お知らせ編集担当: お知らせに添付できる・添付を削除できる', nup.status === 200 && (await json('DELETE', `/api/attachments/${nup.data.id}`)).status === 200);
+    check('お知らせ編集担当: 全社スケジュール・リンク・規程・ツール・システム案内の追加は403', (await Promise.all(['schedule', 'links', 'policies', 'tools', 'guide'].map(k => json('POST', `/api/admin/${k}`, { title: 'x', label: 'x', char: 'x', url: '', date: '2026-12-14' })))).every(r => r.status === 403));
+    check('お知らせ編集担当: 全社スケジュールの変更・削除は403', (await json('PUT', '/api/admin/schedule/1', { title: 'x', date: '2026-12-14' })).status === 403 && (await json('DELETE', '/api/admin/schedule/1')).status === 403);
+    check('お知らせ編集担当: 全社スケジュールへの添付は403', (await up('schedule', 1, '案内.pdf', files.pdf)).status === 403);
+    check('お知らせ編集担当: 当番表・カレンダー取込・組織図の役職・打ち合わせの区分は403', (await Promise.all([
+      json('PUT', '/api/admin/shift-teams', { email: 'a@yoshimuraichi.com', unassign: true }),
+      json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n' }),
+      json('PUT', '/api/admin/orgchart-titles', { items: [] }),
+      json('PUT', '/api/admin/meeting-kinds', { items: [] })
+    ])).every(r => r.status === 403));
+    check('お知らせ編集担当: お知らせを削除できる', (await json('DELETE', `/api/admin/news/${nw.data.id}`)).status === 200);
+    check('お知らせ編集担当: 存在しない添付の削除は403(管理者以外には存在の有無を教えない)', (await json('DELETE', '/api/attachments/00000000-0000-0000-0000-000000000000')).status === 403);
+  } finally { await sbN.stop(); }
+
+  // 管理者の権限もお知らせ編集担当の権限も無い人は、お知らせも編集できない
+  const sb0 = await startSandbox({ DEV_ROLES: '' });
+  try {
+    B = sb0.base;
+    check('権限なし: お知らせの追加・変更・削除は403', (await json('POST', '/api/admin/news', { tag: 'お知らせ', title: 'x', date: '2026-12-14' })).status === 403 && (await json('PUT', '/api/admin/news/1', { title: 'x', date: '2026-12-14' })).status === 403 && (await json('DELETE', '/api/admin/news/1')).status === 403);
+    check('権限なし: お知らせの添付は403・閲覧(/api/content)はできる', (await up('news', 1, '案内.pdf', files.pdf)).status === 403 && (await json('GET', '/api/content')).status === 200);
+  } finally { await sb0.stop(); }
   process.exit(done() ? 1 : 0);
 })().catch(e => { console.error("TEST ERROR", e); process.exit(2); });

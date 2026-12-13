@@ -678,7 +678,7 @@ async function renderShiftBadge() {
     }
     initDragAndDrop();
     // 「管理」リンクはPortal.Adminロールを持つユーザーのみ表示(実際のCRUD操作はサーバー側requireAdminでも強制済み)
-    if ((user.roles || []).includes('Portal.Admin')) {
+    if (canOpenAdmin(user)) { // Portal.Admin または お知らせ編集担当(Portal.NewsEditor)
       const adminLink = document.getElementById('admin-nav-link');
       if (adminLink) adminLink.style.display = '';
     }
