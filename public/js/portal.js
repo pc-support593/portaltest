@@ -499,6 +499,22 @@ async function saveLayout() {
   }
 }
 
+/** ITサポート枠の開閉(2026-12-14・ユーザー指示。初期は閉じた状態。表題の行をクリック・Enter・Spaceで開閉。ドラッグのつまみのクリックでは開閉しない)。開閉の状態は保存しない */
+function setupItSupportToggle() {
+  const head = document.getElementById('it-support-head');
+  const body = document.getElementById('it-support');
+  const caret = document.getElementById('it-support-caret');
+  if (!head || !body) return;
+  const toggle = () => {
+    const open = body.hidden; // 閉じていれば開く
+    body.hidden = !open;
+    head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (caret) caret.textContent = open ? '▴ 閉じる' : '▾ 開く';
+  };
+  head.addEventListener('click', e => { if (!e.target.closest('.drag-handle')) toggle(); });
+  head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+}
+
 function initDragAndDrop() {
   const cols = [document.getElementById('col-left'), document.getElementById('col-right')];
 
@@ -677,6 +693,7 @@ async function renderShiftBadge() {
       console.error('配置の取得に失敗しました', e);
     }
     initDragAndDrop();
+    setupItSupportToggle();
     // 「管理」リンクはPortal.Adminロールを持つユーザーのみ表示(実際のCRUD操作はサーバー側requireAdminでも強制済み)
     if (canOpenAdmin(user)) { // Portal.Admin または お知らせ編集担当(Portal.NewsEditor)
       const adminLink = document.getElementById('admin-nav-link');

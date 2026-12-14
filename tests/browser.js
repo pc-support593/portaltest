@@ -61,7 +61,7 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     // ---- スマホのトップの並び: 保存→開き直す の一連の流れ(2026-11-11・レビュー指摘5) ----
     const orderIs = ids => `(() => { const ys = ${JSON.stringify(ids)}.map(id => document.getElementById(id).getBoundingClientRect().top); return ys.every((y, i) => i === 0 || y > ys[i - 1]); })()`;
     const HAS_CUSTOM = "document.querySelector('.top-grid').classList.contains('layout-custom')";
-    const DEFAULT7 = { left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks', 'tools'] };
+    const DEFAULT7 = { left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks', 'tools', 'itsupport'] };
     await api('PUT', '/api/layout', { left: ['policies', 'today'], right: ['links', 'schedule', 'news', 'tasks', 'tools'] });
     await br.open(`${sb.base}/index.html`, 390, 900, HAS_CUSTOM);
     check('スマホ(流れ): 並べ替えて保存した人は、開き直しても保存した配置(左の列→右の列)', await br.evaluate(HAS_CUSTOM) && await br.evaluate(orderIs(['sec-policies', 'sec-today', 'sec-links', 'sec-schedule', 'sec-news'])));
@@ -109,7 +109,7 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     await api('POST', '/api/admin/tools', { char: 'N', label: 'OneNote', description: '', url: 'https://www.onenote.com/' });
     await br.open(`${sb.base}/index.html`, 1280, 900, "document.querySelectorAll('#tool-links [data-tile-id]').length === 2");
     check('便利なツール(PC): 説明つきのタイルが出る(説明が空のタイルは説明なし)', await br.evaluate("(() => { const t = [...document.querySelectorAll('#tool-links [data-tile-id]')]; return t.length === 2 && /Forms/.test(t[0].textContent) && t[0].querySelector('.tile-desc').textContent === 'アンケートを作って回答を集計できる' && !t[1].querySelector('.tile-desc') && t[0].target === '_blank'; })()"));
-    check('便利なツール(PC): 右の列の一番下(社内規程の下)', await br.evaluate("(() => { const p = document.getElementById('sec-policies'), s = document.getElementById('sec-tools'); return p.parentElement.id === 'col-right' && p.parentElement.lastElementChild === s && s.getBoundingClientRect().top > p.getBoundingClientRect().bottom; })()"));
+    check('便利なツール(PC): 右の列の一番下(社内規程の下)', await br.evaluate("(() => { const p = document.getElementById('sec-policies'), s = document.getElementById('sec-tools'); return p.parentElement.id === 'col-right' && s.nextElementSibling && s.nextElementSibling.id === 'sec-itsupport' && s.getBoundingClientRect().top > p.getBoundingClientRect().bottom; })()"));
     await br.open(`${sb.base}/index.html`, 390);
     check('便利なツール(スマホ390px): 表示しない', await br.evaluate("getComputedStyle(document.getElementById('sec-tools')).display === 'none'"));
     await br.evaluate("applyLayout({ left: ['tools','policies','today'], right: ['links','schedule','news','tasks'], custom: true })");
@@ -117,12 +117,14 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
 
     // ---- ITサポート(2026-12-08): TOPの上部。電話は押して発信できる。Formsは準備中。PC・スマホとも表示 ----
     await br.open(`${sb.base}/index.html`, 1280);
-    check('ITサポート(PC): 表示され、あいさつの下・各枠(お知らせ)の上にある', await br.evaluate("(() => { const s = document.getElementById('it-support'), n = document.getElementById('sec-news'); return !!s && s.getBoundingClientRect().height > 0 && s.getBoundingClientRect().bottom <= n.getBoundingClientRect().top; })()"));
+    check('ITサポート(PC): 他の枠と同じ1/2幅の枠で、右の列の一番下にある(並べ替えの対象=data-section)', await br.evaluate("(() => { const s = document.getElementById('sec-itsupport'), r = document.getElementById('col-right'), t = document.getElementById('sec-today'), p = s.getBoundingClientRect(), q = t.getBoundingClientRect(); return s.dataset.section === 'itsupport' && s.parentElement === r && Math.abs(p.width - q.width) < 2 && p.top > q.top && r.lastElementChild === s; })()"));
+    check('ITサポート: 初めは閉じていて表題だけが見える(中身・電話番号は出ない)', await br.evaluate("(() => { const b = document.getElementById('it-support'), h = document.getElementById('it-support-head'); return b.hidden && b.getBoundingClientRect().height === 0 && h.getAttribute('aria-expanded') === 'false' && /ITサポート/.test(h.textContent) && !/0120/.test(h.textContent) && h.getBoundingClientRect().height > 0; })()"));
+    check('ITサポート: 表題をクリックで開き、もう一度クリックで閉じる', await br.evaluate("(() => { const b = document.getElementById('it-support'), h = document.getElementById('it-support-head'); h.click(); const o = !b.hidden && b.getBoundingClientRect().height > 0 && h.getAttribute('aria-expanded') === 'true'; h.click(); return o && b.hidden && h.getAttribute('aria-expanded') === 'false'; })()"));
+    check('ITサポート: ドラッグのつまみのクリックでは開閉しない', await br.evaluate("(() => { const b = document.getElementById('it-support'); document.querySelector('#it-support-head .drag-handle').click(); return b.hidden; })()"));
     check('ITサポート: 電話番号は tel: リンク(ハイフンなし)・受付時間と伝える内容がある', await br.evaluate("(() => { const a = document.getElementById('it-support-tel'), t = document.getElementById('it-support').textContent; return a.getAttribute('href') === 'tel:0120160510' && /0120-160-510/.test(a.textContent) && /9:00〜17:30/.test(t) && /072-235-0488/.test(t) && /来夢エンジニア・ゆめすみか/.test(t); })()"));
     check('ITサポート: Formsは準備中(リンクではない)・NTTのPDF2件は別タブで開く', await br.evaluate("(() => { const f = document.getElementById('it-support-form'), p = [...document.querySelectorAll('#it-support a[href$=\".pdf\"]')]; return f.tagName === 'SPAN' && /準備中/.test(f.textContent) && p.length === 2 && p.every(a => a.target === '_blank' && /noopener/.test(a.rel) && a.href.startsWith('https://www.ntt.com/')); })()"));
-    check('ITサポート(PC): 並べ替えの対象外(data-section なし)', await br.evaluate("!document.getElementById('it-support').hasAttribute('data-section')"));
     await br.open(`${sb.base}/index.html`, 390);
-    check('ITサポート(スマホ390px): 表示され、横にはみ出さない', await br.evaluate("(() => { const s = document.getElementById('it-support'), r = s.getBoundingClientRect(); return r.height > 0 && r.right <= document.documentElement.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1; })()"));
+    check('ITサポート(スマホ390px): 表題が表示され、横にはみ出さない・開くと中身が見える', await br.evaluate("(() => { const s = document.getElementById('sec-itsupport'), r = s.getBoundingClientRect(); const ok = r.height > 0 && r.right <= document.documentElement.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1; document.getElementById('it-support-head').click(); const t = document.getElementById('it-support-tel').getBoundingClientRect(); return ok && t.height > 0 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1; })()"));
 
     // ---- お知らせ: 固定/重要が先頭・NEW・期限切れは出さない ----
     const today = iso(new Date());

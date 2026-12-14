@@ -90,6 +90,7 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   .top-grid:not(.layout-custom) #sec-schedule { order: 4; }
   .top-grid:not(.layout-custom) #sec-policies { order: 5; }
   .top-grid:not(.layout-custom) #sec-tasks { order: 6; }
+  .top-grid:not(.layout-custom) #sec-itsupport { order: 7; } /* ITサポート(2026-12-14): スマホの初期の並びでは一番下 */
   /* 便利なツール(2026-11-07・ユーザー指示): スマホ幅では表示しない(並べ替えた人も同じ) */
   #sec-tools { display: none !important; }
 }

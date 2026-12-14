@@ -284,13 +284,13 @@ app.get('/api/content', (_req, res) => {
 
 // ---- ポータルトップの配置(個人ごとのドラッグ&ドロップ並び順) ----
 
-const LAYOUT_SECTIONS = ['news', 'links', 'policies', 'tools', 'today', 'schedule', 'tasks'];
+const LAYOUT_SECTIONS = ['news', 'links', 'policies', 'tools', 'today', 'schedule', 'tasks', 'itsupport'];
 // 初期配置(個人の保存済み配置があればそちらが優先され、これには戻さない)。tasks(タスク・承認待ち)は画面で非表示だが、
 // 既存の保存済み配置(6セクション)を無効にしないためLAYOUT_SECTIONSには残す(2026-10-08)
-const DEFAULT_LAYOUT = { left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks', 'tools'] }; // 便利なツールは初期配置の一番下(2026-11-07・ユーザー指示)
+const DEFAULT_LAYOUT = { left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks', 'tools', 'itsupport'] }; // 便利なツールは(2026-11-07)、ITサポートは(2026-12-14)、ユーザー指示で初期配置の一番下
 // 後から追加した枠と、その枠を補う位置(列の一番下)。追加前に保存された配置には含まれないため、読み出し・保存のときに補う
 // (補わないと過不足の検証で無効になり、並べ替えた人の配置が初期配置に戻ってしまう。DBの行は、本人が次に保存したときに書き換わる)
-const ADDED_SECTIONS = [{ id: 'tools', column: 'right' }]; // 便利なツール(2026-11-07)
+const ADDED_SECTIONS = [{ id: 'tools', column: 'right' }, { id: 'itsupport', column: 'right' }]; // 便利なツール(2026-11-07)・ITサポート(2026-12-14)
 // スマホには出ない枠。並べ替えたかの判定から外す(PCでこの枠の位置を変えただけで、スマホの固定の並びが変わらないように)
 const MOBILE_HIDDEN = ['tasks', 'tools'];
 
@@ -318,7 +318,7 @@ function isValidLayout(body) {
 // 初期配置を変えたときに保存されていた配置は、本人が並べ替えたものではない(つまみを押して離しただけでも保存されるため)。
 // 初期配置を変えたら、変える前の配置をここに足す。2026-08-19〜09-07 の初期配置(policies が無い5枠)は、検証で無効=初期配置扱いのため不要
 const PREVIOUS_DEFAULT_LAYOUTS = [
-  { left: ['news', 'links', 'policies'], right: ['today', 'schedule', 'tasks'] }, // 2026-09-07〜10-08
+  { left: ['news', 'links', 'policies'], right: ['today', 'schedule', 'tasks', 'itsupport'] }, // 2026-09-07〜10-08(補われる枠 itsupport は右の列の一番下。tools はスマホに出ないので比較から外れる)
 ];
 
 /** 初期配置(今の初期配置、または以前の初期配置)と同じ並びか(個人が並べ替えたかの判定。並べ替えて初期配置に戻した人は、並べ替えていない扱い) */
