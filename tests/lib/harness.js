@@ -36,24 +36,30 @@ async function startSandbox(extraEnv = {}) {
   fs.cpSync(path.join(ROOT, 'public'), path.join(dir, 'public'), { recursive: true });
   // ESMの import()(unpdf)は NODE_PATH を見ないため、node_modules をコピー先から見えるようにする(本番と同じ配置)
   try { fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules'), 'junction'); } catch { /* 作れなければ NODE_PATH だけ */ }
-  const port = await freePort();
-  // 外部連携のキー・スイッチ(jinjer・iGrace・テナント・休暇取込)は引き継がない。誤って本番のシェルで実行しても、外部へ接続しない
-  const env = { ...process.env, PORT: String(port), AUTH_MODE: 'dev', SEED_SAMPLE_DATA: 'false', NODE_PATH: path.join(ROOT, 'node_modules') };
-  for (const k of Object.keys(env)) if (/^(JINJER_|IGRACE_|TENANT_ID$|CLIENT_ID$|ENABLE_DAYOFFS$)/.test(k)) delete env[k];
-  Object.assign(env, extraEnv); // 機能の有効化の確認用(例: ダミーのJINJERキー)
-  env.JINJER_BASE_URL = 'http://127.0.0.1:9'; // 万一キーが残っても到達しない宛先
-  const proc = spawn(process.execPath, ['server.js'], { cwd: dir, env, stdio: ['ignore', 'ignore', 'pipe'] });
-  let stderr = '';
-  proc.stderr.on('data', d => { stderr += d; });
-  let exited = false;
-  const exitP = new Promise(r => proc.once('exit', () => { exited = true; r(); }));
-  const base = `http://127.0.0.1:${port}`;
-  let up = false;
-  for (let i = 0; i < 60 && !up && !exited; i++) {
-    try { up = (await fetch(base + '/api/config')).ok; } catch { /* 起動待ち */ }
-    if (!up) await new Promise(r => setTimeout(r, 250));
-  }
-  if (!up) { try { proc.kill(); } catch { /* */ } throw new Error('テスト用サーバーが起動しませんでした: ' + stderr.slice(0, 500)); }
+  let proc, exitP, base;
+  /** サーバーを起動する(同じ一時フォルダ=同じDB・添付で、環境変数だけ変えて起動し直せるよう関数にしてある) */
+  const launch = async (env0) => {
+    const port = await freePort();
+    // 外部連携のキー・スイッチ(jinjer・iGrace・テナント・休暇取込)は引き継がない。誤って本番のシェルで実行しても、外部へ接続しない
+    const env = { ...process.env, PORT: String(port), AUTH_MODE: 'dev', SEED_SAMPLE_DATA: 'false', NODE_PATH: path.join(ROOT, 'node_modules') };
+    for (const k of Object.keys(env)) if (/^(JINJER_|IGRACE_|TENANT_ID$|CLIENT_ID$|ENABLE_DAYOFFS$)/.test(k)) delete env[k];
+    Object.assign(env, env0); // 機能の有効化の確認用(例: ダミーのJINJERキー)
+    env.JINJER_BASE_URL = 'http://127.0.0.1:9'; // 万一キーが残っても到達しない宛先
+    proc = spawn(process.execPath, ['server.js'], { cwd: dir, env, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    proc.stderr.on('data', d => { stderr += d; });
+    let exited = false;
+    const p = proc;
+    exitP = new Promise(r => p.once('exit', () => { exited = true; r(); }));
+    base = `http://127.0.0.1:${port}`;
+    let up = false;
+    for (let i = 0; i < 60 && !up && !exited; i++) {
+      try { up = (await fetch(base + '/api/config')).ok; } catch { /* 起動待ち */ }
+      if (!up) await new Promise(r => setTimeout(r, 250));
+    }
+    if (!up) { try { proc.kill(); } catch { /* */ } throw new Error('テスト用サーバーが起動しませんでした: ' + stderr.slice(0, 500)); }
+  };
+  await launch(extraEnv);
   /** 添付の保存先(data/ 配下のサブフォルダ) */
   const uploads = () => {
     const d = path.join(dir, 'data');
@@ -66,7 +72,16 @@ async function startSandbox(extraEnv = {}) {
     await Promise.race([exitP, sleep(3000)]);
     try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* 使用中は残す */ }
   };
-  return { base, dir, uploads, stop };
+  const sb = { base, dir, uploads, stop };
+  /** 同じDB・添付のまま、環境変数を変えて起動し直す(例: 管理者でデータを用意してから、権限の低いロールで確認する)。新しい base は sb.base */
+  sb.restart = async (env0 = {}) => {
+    try { proc.kill(); } catch { /* 既に終了 */ }
+    await Promise.race([exitP, sleep(3000)]);
+    await launch(env0);
+    sb.base = base;
+    return sb;
+  };
+  return sb;
 }
 
 function findEdge() {

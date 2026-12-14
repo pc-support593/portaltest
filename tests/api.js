@@ -312,9 +312,20 @@ const files = {
   } finally { await sb2.stop(); }
 
   // お知らせ編集担当(Portal.NewsEditor。2026-12-14): お知らせの追加・変更・削除と、お知らせへの添付だけができる。ほかは管理者(Portal.Admin)のみ
-  const sbN = await startSandbox({ DEV_ROLES: 'Portal.NewsEditor' });
+  const sbN = await startSandbox({ DEV_ROLES: 'Portal.Admin' });
   try {
     B = sbN.base;
+    // 管理者として、お知らせ以外(全社スケジュール・システム案内)の項目と添付を先に用意し、同じDBのままお知らせ編集担当で起動し直す
+    const sSch = await json('POST', '/api/admin/schedule', { title: 'N-用意した行事', date: '2026-12-20' });
+    const sGuide = await json('POST', '/api/admin/guide', { title: 'N-用意した記事', cat: 'pc', kind: '手順', body: 'x' });
+    const aSch = await up('schedule', sSch.data.id, '行事.pdf', files.pdf);
+    const aGuide = await up('guide', sGuide.data.id, '記事.pdf', files.pdf);
+    check('(準備)管理者が全社スケジュール・システム案内に添付できた', sSch.status === 200 && sGuide.status === 200 && aSch.status === 200 && aGuide.status === 200);
+    check('管理者: 存在しない種類(constructor など)は500ではなく404', (await json('POST', '/api/admin/constructor', { title: 'x' })).status === 404 && (await json('GET', '/api/admin/constructor')).status === 404);
+    await sbN.restart({ DEV_ROLES: 'Portal.NewsEditor' });
+    B = sbN.base;
+    check('お知らせ編集担当: 全社スケジュール・システム案内の実在の添付は削除できない(403)・添付は残る', (await json('DELETE', `/api/attachments/${aSch.data.id}`)).status === 403 && (await json('DELETE', `/api/attachments/${aGuide.data.id}`)).status === 403 && (await fetch(`${B}/api/attachments/${aSch.data.id}/download`)).status === 200 && (await fetch(`${B}/api/attachments/${aGuide.data.id}/download`)).status === 200);
+    check('お知らせ編集担当: システム案内への添付は403', (await up('guide', sGuide.data.id, '追加.pdf', files.pdf)).status === 403);
     check('お知らせ編集担当: /api/me の roles', JSON.stringify((await json('GET', '/api/me')).data.roles) === '["Portal.NewsEditor"]');
     const nw = await json('POST', '/api/admin/news', { tag: 'お知らせ', title: 'N-編集担当が追加', date: '2026-12-14', pinned: '1' });
     check('お知らせ編集担当: お知らせを追加できる(固定表示も可)', nw.status === 200 && Number.isInteger(nw.data.id));

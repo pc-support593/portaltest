@@ -201,7 +201,7 @@ const SCHEDULE_SCOPES = ['both', 'sunday_off', 'wednesday_off'];
 
 function kindOf(req, res) {
   const kind = req.params.kind;
-  if (!KINDS[kind]) { res.status(404).json({ error: 'unknown kind' }); return null; }
+  if (!Object.hasOwn(KINDS, kind)) { res.status(404).json({ error: 'unknown kind' }); return null; }
   return kind;
 }
 
@@ -259,6 +259,9 @@ function requireKindEditor(req, res, kind) {
     res.status(403).json({ error: 'この操作には Portal.Admin ロール(お知らせは Portal.NewsEditor でも可)が必要です' });
     return false;
   }
+  // 監査ログ: 誰がどの編集操作を許可されたか(サーバーのログに残す。内容は記録しない)
+  const u = me(req);
+  console.log('[audit]', new Date().toISOString(), req.method, req.originalUrl.split('?')[0], 'kind=' + kind, u.email || '-', (u.roles || []).join(','));
   return true;
 }
 
