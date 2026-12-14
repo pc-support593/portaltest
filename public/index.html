@@ -42,10 +42,50 @@
     </div>
   </header>
   <div style="max-width:1560px;width:100%;margin:0 auto;padding:18px 24px 28px;display:flex;flex-direction:column;gap:16px;flex:1">
-    <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
+    <div style="position:relative;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap">
       <h1 id="greeting" style="margin:0;font-size:19px;font-weight:700"></h1>
       <span id="today" style="font-size:13px;color:#6b7d8f"></span>
       <span id="shift-badge" style="display:flex;gap:8px"></span>
+      <!-- ITサポートデスク(2026-12-08・ユーザー指示。2026-12-14: あいさつ行の右端のボタンを押すと、ページの上に重ねて開く案内に変更=下の枠は動かさず、重なってよい)。
+           問い合わせ先の案内(静的なHTML。電話番号・URLが変わったらここを直接書き換える)。開いた枠は右の列に合わせる(右端をそろえ、幅は右の列と同じ=portal.js の setupItSupportToggle)。初期は閉じた状態。スマホでも表示する(その場で電話できるように)。
+           Formsは作成中: 完成したら #it-support-form の <span> を、下のコメントの <a> に差し替える -->
+      <button id="it-support-head" type="button" aria-expanded="false" aria-controls="it-support" aria-haspopup="dialog" class="hv-site" style="margin-left:auto;align-self:center;display:flex;align-items:center;gap:7px;border:1px solid #f0c4c4;background:#ffffff;color:#d64545;font-weight:700;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;font-family:inherit"><span aria-hidden="true">☎</span><span>ITサポートデスク(システムで困ったら)</span><span id="it-support-caret" aria-hidden="true" style="font-size:11px">▾</span></button>
+      <div id="it-support" hidden role="dialog" aria-label="ITサポートデスク(システムで困ったら)" style="position:absolute;right:0;top:calc(100% + 8px);z-index:40;width:min(560px,100%);box-sizing:border-box;max-height:80vh;overflow:auto;background:#ffffff;border-radius:12px;box-shadow:0 10px 30px rgba(30,60,100,0.25);border-left:4px solid #d64545">
+        <div style="display:flex;align-items:center;gap:9px;padding:13px 20px;border-bottom:1px solid #e8edf3">
+          <span style="color:#d64545;font-size:15px">☎</span>
+          <h2 style="margin:0;font-size:15px;font-weight:700">ITサポートデスク(システムで困ったら)</h2>
+          <button id="it-support-close" type="button" aria-label="閉じる" style="margin-left:auto;border:none;background:transparent;color:#8a99a8;font-size:18px;line-height:1;cursor:pointer;padding:2px 6px">✕</button>
+        </div>
+          <div style="padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px 28px;align-items:start">
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#1e3a5f">まずは NTTドコモビジネス「まるごとサポート」へ</div>
+              <a id="it-support-tel" href="tel:0120160510" style="display:inline-block;margin:6px 0 2px;font-size:26px;font-weight:700;color:#1e5fa8;text-decoration:none;letter-spacing:0.5px">0120-160-510</a>
+              <div style="font-size:12px;color:#6b7d8f">受付 9:00〜17:30 ・ 年中無休(土日も対象)</div>
+              <div style="margin-top:10px;font-size:12px;font-weight:700;color:#1e3a5f">オペレーターに伝える内容</div>
+              <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;line-height:1.7;color:#33475b">
+                <li>会社名: 株式会社吉村一建設(来夢エンジニア・ゆめすみかの方も「吉村一建設」と伝える)</li>
+                <li>代表電話番号: 072-235-0488</li>
+                <li>氏名: ご自身の氏名</li>
+                <li>電話番号: 会社から提供している携帯電話番号</li>
+              </ul>
+            </div>
+            <!-- ②(解決しない場合・問い合わせフォーム・NTTの資料)は、2026-12-14・ユーザー指示で一旦非表示(hidden)。再び出すときは、次の div の hidden を外し、Forms完成後に URL を差し替える -->
+            <div hidden>
+              <div style="font-size:13px;font-weight:700;color:#1e3a5f">② 解決しない場合・MS365やポータルなどのご相談は</div>
+              <div style="margin-top:8px">
+                <span id="it-support-form" aria-disabled="true" style="display:inline-block;border-radius:8px;padding:9px 18px;font-size:12px;font-weight:700;background:#c8d3df;color:#ffffff;cursor:default">問い合わせフォーム(準備中)</span>
+                <!-- Forms完成後に差し替え:
+                <a id="it-support-form" class="hv-btn-primary" href="(FormsのURL)" target="_blank" rel="noopener noreferrer" style="display:inline-block;border-radius:8px;padding:9px 18px;font-size:12px;font-weight:700;background:#1e5fa8;color:#ffffff;text-decoration:none">問い合わせフォーム →</a>
+                -->
+              </div>
+              <div style="margin-top:14px;font-size:12px;font-weight:700;color:#1e3a5f">まるごとサポートの資料(NTT)</div>
+              <div style="margin-top:4px;display:flex;flex-direction:column;gap:4px;font-size:12px">
+                <a href="https://www.ntt.com/content/dam/nttcom/hq/jp/business/services/marusapo/pdf/marusapo_scope.pdf" target="_blank" rel="noopener noreferrer" style="color:#1e5fa8">📄 サポート範囲一覧(PDF)</a>
+                <a href="https://www.ntt.com/content/dam/nttcom/hq/jp/business/services/marusapo/pdf/manual_marusapo.pdf" target="_blank" rel="noopener noreferrer" style="color:#1e5fa8">📄 ご利用マニュアル(PDF)</a>
+              </div>
+            </div>
+          </div>
+      </div>
     </div>
     <div class="top-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr));gap:18px;align-items:start">
 
@@ -127,49 +167,6 @@
             <span id="task-count" style="margin-left:auto;font-size:11px;font-weight:700;color:#b0721f;background:#fdf4e7;border-radius:10px;padding:3px 10px"></span>
           </div>
           <div id="task-list" style="display:flex;flex-direction:column;padding:4px 0"></div>
-        </section>
-
-        <!-- ITサポート(2026-12-08・ユーザー指示。テスト環境のみ)。問い合わせ先の案内(静的なHTML。電話番号・URLが変わったらここを直接書き換える)。
-             2026-12-14: 他の枠と同じ1/2幅の枠にして、右の列の一番下に置いた(並べ替え・保存の対象=data-section。初期は閉じた状態で、表題をクリックで開閉=portal.js の setupItSupportToggle)。スマホでも表示する(その場で電話できるように)。
-             Formsは作成中: 完成したら #it-support-form の <span> を、下のコメントの <a> に差し替える -->
-        <section id="sec-itsupport" data-section="itsupport" aria-label="ITサポート" style="background:#ffffff;border-radius:12px;box-shadow:0 1px 3px rgba(30,60,100,0.08);overflow:hidden;border-left:4px solid #d64545">
-          <div id="it-support-head" role="button" tabindex="0" aria-expanded="false" aria-controls="it-support" style="display:flex;align-items:center;gap:9px;padding:15px 20px;cursor:pointer">
-            <span class="drag-handle" title="ドラッグして並び替え" style="cursor:grab;color:#b5c3d1;font-size:14px">⠿</span>
-            <span style="color:#d64545;font-size:15px">☎</span>
-            <h2 style="margin:0;font-size:15px;font-weight:700">ITサポート</h2>
-            <span id="it-support-caret" aria-hidden="true" style="margin-left:auto;color:#8a99a8;font-size:13px">▾ 開く</span>
-          </div>
-          <div id="it-support" hidden style="border-top:1px solid #e8edf3">
-          <div style="padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px 28px;align-items:start">
-            <div>
-              <div style="font-size:13px;font-weight:700;color:#1e3a5f">まずは NTTドコモビジネス「まるごとサポート」へ</div>
-              <a id="it-support-tel" href="tel:0120160510" style="display:inline-block;margin:6px 0 2px;font-size:26px;font-weight:700;color:#1e5fa8;text-decoration:none;letter-spacing:0.5px">0120-160-510</a>
-              <div style="font-size:12px;color:#6b7d8f">受付 9:00〜17:30 ・ 年中無休(土日も対象)</div>
-              <div style="margin-top:10px;font-size:12px;font-weight:700;color:#1e3a5f">オペレーターに伝える内容</div>
-              <ul style="margin:4px 0 0;padding-left:18px;font-size:12px;line-height:1.7;color:#33475b">
-                <li>会社名: 株式会社吉村一建設(来夢エンジニア・ゆめすみかの方も「吉村一建設」と伝える)</li>
-                <li>代表電話番号: 072-235-0488</li>
-                <li>氏名: ご自身の氏名</li>
-                <li>電話番号: 会社から提供している携帯電話番号</li>
-              </ul>
-            </div>
-            <!-- ②(解決しない場合・問い合わせフォーム・NTTの資料)は、2026-12-14・ユーザー指示で一旦非表示(hidden)。再び出すときは、次の div の hidden を外し、Forms完成後に URL を差し替える -->
-            <div hidden>
-              <div style="font-size:13px;font-weight:700;color:#1e3a5f">② 解決しない場合・MS365やポータルなどのご相談は</div>
-              <div style="margin-top:8px">
-                <span id="it-support-form" aria-disabled="true" style="display:inline-block;border-radius:8px;padding:9px 18px;font-size:12px;font-weight:700;background:#c8d3df;color:#ffffff;cursor:default">問い合わせフォーム(準備中)</span>
-                <!-- Forms完成後に差し替え:
-                <a id="it-support-form" class="hv-btn-primary" href="(FormsのURL)" target="_blank" rel="noopener noreferrer" style="display:inline-block;border-radius:8px;padding:9px 18px;font-size:12px;font-weight:700;background:#1e5fa8;color:#ffffff;text-decoration:none">問い合わせフォーム →</a>
-                -->
-              </div>
-              <div style="margin-top:14px;font-size:12px;font-weight:700;color:#1e3a5f">まるごとサポートの資料(NTT)</div>
-              <div style="margin-top:4px;display:flex;flex-direction:column;gap:4px;font-size:12px">
-                <a href="https://www.ntt.com/content/dam/nttcom/hq/jp/business/services/marusapo/pdf/marusapo_scope.pdf" target="_blank" rel="noopener noreferrer" style="color:#1e5fa8">📄 サポート範囲一覧(PDF)</a>
-                <a href="https://www.ntt.com/content/dam/nttcom/hq/jp/business/services/marusapo/pdf/manual_marusapo.pdf" target="_blank" rel="noopener noreferrer" style="color:#1e5fa8">📄 ご利用マニュアル(PDF)</a>
-              </div>
-            </div>
-          </div>
-          </div>
         </section>
       </div>
 

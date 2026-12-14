@@ -499,20 +499,30 @@ async function saveLayout() {
   }
 }
 
-/** ITサポート枠の開閉(2026-12-14・ユーザー指示。初期は閉じた状態。表題の行をクリック・Enter・Spaceで開閉。ドラッグのつまみのクリックでは開閉しない)。開閉の状態は保存しない */
+/** ITサポートデスクの案内(2026-12-14・ユーザー指示)。あいさつ行の右端のボタンを押すと、ページの上に重ねて開く(下の枠は動かない)。
+    初期は閉じた状態。ボタン・✕・Esc・枠の外のクリックで閉じる。開いた枠は右の列に合わせる(右端をそろえ、幅は右の列と同じ。1列表示のときは画面幅いっぱい)。開閉の状態は保存しない */
 function setupItSupportToggle() {
   const head = document.getElementById('it-support-head');
-  const body = document.getElementById('it-support');
+  const pop = document.getElementById('it-support');
   const caret = document.getElementById('it-support-caret');
-  if (!head || !body) return;
-  const toggle = () => {
-    const open = body.hidden; // 閉じていれば開く
-    body.hidden = !open;
-    head.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (caret) caret.textContent = open ? '▴ 閉じる' : '▾ 開く';
+  const close = document.getElementById('it-support-close');
+  if (!head || !pop) return;
+  const fit = () => {
+    const col = document.getElementById('col-right');
+    const w = col ? Math.round(col.getBoundingClientRect().width) : 0;
+    pop.style.width = w > 0 ? w + 'px' : '';
   };
-  head.addEventListener('click', e => { if (!e.target.closest('.drag-handle')) toggle(); });
-  head.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  const setOpen = open => {
+    if (open) fit();
+    pop.hidden = !open;
+    head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (caret) caret.textContent = open ? '▴' : '▾';
+  };
+  head.addEventListener('click', e => { e.stopPropagation(); setOpen(pop.hidden); });
+  if (close) close.addEventListener('click', () => { setOpen(false); head.focus(); });
+  document.addEventListener('click', e => { if (!pop.hidden && !pop.contains(e.target) && !head.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) { setOpen(false); head.focus(); } });
+  window.addEventListener('resize', () => { if (!pop.hidden) fit(); });
 }
 
 function initDragAndDrop() {

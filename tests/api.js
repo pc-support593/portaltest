@@ -44,7 +44,7 @@ const files = {
   check('存在しないAPIは404', (await json('GET', '/api/no-such')).status === 404);
   // トップの配置: 個人が並べ替えたか(custom)。スマホの並びの切り替えに使う(2026-11-06)
   const lay0 = (await json('GET', '/api/layout')).data;
-  check('配置: 保存が無い人は初期配置・custom=false', lay0.custom === false && lay0.left.join() === 'news,schedule,links' && lay0.right.join() === 'today,policies,tasks,tools,itsupport', JSON.stringify(lay0));
+  check('配置: 保存が無い人は初期配置・custom=false', lay0.custom === false && lay0.left.join() === 'news,schedule,links' && lay0.right.join() === 'today,policies,tasks,tools', JSON.stringify(lay0));
   await json('PUT', '/api/layout', { left: ['today', 'news'], right: ['links', 'schedule', 'policies', 'tasks'] });
   const lay1 = (await json('GET', '/api/layout')).data;
   check('配置: 並べ替えて保存した人は custom=true・保存した配置', lay1.custom === true && lay1.left.join() === 'today,news', JSON.stringify(lay1));
@@ -59,19 +59,23 @@ const files = {
   const setSavedLayout = l => rawDb.prepare('UPDATE user_layouts SET layout = ? WHERE email = ?').run(JSON.stringify(l), myEmail);
   setSavedLayout({ left: ['policies', 'today'], right: ['links', 'schedule', 'news', 'tasks'] }); // 追加前に並べ替えて保存した人(DBは6枠のまま)
   const layOld = (await json('GET', '/api/layout')).data;
-  check('配置: 追加前に並べ替えた人は custom=true のまま、tools・itsupport が右の列の一番下に入る', layOld.custom === true && layOld.left.join() === 'policies,today' && layOld.right.join() === 'links,schedule,news,tasks,tools,itsupport', JSON.stringify(layOld));
+  check('配置: 追加前に並べ替えた人は custom=true のまま、tools が右の列の一番下に入る', layOld.custom === true && layOld.left.join() === 'policies,today' && layOld.right.join() === 'links,schedule,news,tasks,tools', JSON.stringify(layOld));
   setSavedLayout({ left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks'] }); // 追加前の初期配置のまま保存していた人
   const layOldDef = (await json('GET', '/api/layout')).data;
-  check('配置: 追加前の初期配置のまま保存していた人は custom=false(新しい初期配置と同じ)', layOldDef.custom === false && layOldDef.right.join() === 'today,policies,tasks,tools,itsupport', JSON.stringify(layOldDef));
+  check('配置: 追加前の初期配置のまま保存していた人は custom=false(新しい初期配置と同じ)', layOldDef.custom === false && layOldDef.right.join() === 'today,policies,tasks,tools', JSON.stringify(layOldDef));
   // 以前の初期配置(2026-09-07〜10-08)のまま保存していた人は、並べ替えていない扱い(2026-11-11・ユーザー指示=案1)。PCではその配置のまま
   setSavedLayout({ left: ['news', 'links', 'policies'], right: ['today', 'schedule', 'tasks'] });
   const layPrev = (await json('GET', '/api/layout')).data;
-  check('配置: 以前の初期配置(09-07〜10-08)のまま保存していた人は custom=false・配置はそのまま', layPrev.custom === false && layPrev.left.join() === 'news,links,policies' && layPrev.right.join() === 'today,schedule,tasks,tools,itsupport', JSON.stringify(layPrev));
+  check('配置: 以前の初期配置(09-07〜10-08)のまま保存していた人は custom=false・配置はそのまま', layPrev.custom === false && layPrev.left.join() === 'news,links,policies' && layPrev.right.join() === 'today,schedule,tasks,tools', JSON.stringify(layPrev));
   setSavedLayout({ left: ['news', 'links', 'tasks', 'policies'], right: ['today', 'schedule'] }); // 以前の初期配置で、見えない枠(tasks)だけ位置が違う
   check('配置: 以前の初期配置で見えない枠だけ位置が違う人も custom=false', (await json('GET', '/api/layout')).data.custom === false);
   setSavedLayout({ left: ['links', 'news', 'policies'], right: ['today', 'schedule', 'tasks'] }); // 以前の初期配置から並べ替えた人
   check('配置: 以前の初期配置から並べ替えた人は custom=true', (await json('GET', '/api/layout')).data.custom === true);
   setSavedLayout({ left: ['news', 'news'], right: ['today', 'policies', 'tasks', 'links'] }); // 壊れた配置(重複・不足)は補っても通さない
+  setSavedLayout({ left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks', 'tools', 'itsupport'] }); // 一度だけ枠にしていた ITサポート(取りやめ)が残っている配置
+  const layRemoved = (await json('GET', '/api/layout')).data;
+  check('配置: 取りやめた枠(itsupport)が保存済みの配置に残っていても無視し、並べ替えた扱いにもしない', layRemoved.right.join() === 'today,policies,tasks,tools' && layRemoved.custom === false, JSON.stringify(layRemoved));
+  check('配置: 取りやめた枠(itsupport)を含めて保存しても受け付け、保存しない', (await json('PUT', '/api/layout', { left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks', 'tools', 'itsupport'] })).status === 200 && (await json('GET', '/api/layout')).data.right.join() === 'today,policies,tasks,tools');
   check('配置: 壊れた配置は初期配置に戻す', (await json('GET', '/api/layout')).data.custom === false);
   rawDb.close();
   check('配置: 7枠の保存ができる', (await json('PUT', '/api/layout', { left: ['tools', 'news', 'schedule', 'links'], right: ['today', 'policies', 'tasks'] })).status === 200 && (await json('GET', '/api/layout')).data.left.join() === 'tools,news,schedule,links');
