@@ -299,6 +299,7 @@ const PORTAL_PAGES = [
   { title: '組織図', url: 'organization-chart.html', desktopOnly: true, keywords: ['組織図', '組織', '役職', '部長', '課長', '係長', '主任', '部門', '会長', '社長', '専務'] },
   { title: '出勤状況', url: 'attendance.html', feature: 'attendance', keywords: ['出勤', '退勤', '打刻', '出勤状況', '誰が出勤', 'jinjer', 'ジンジャー'] },
   { title: '月間の休み表', url: 'shift-table.html', feature: 'attendance', keywords: ['休み', '休暇', '有給', '振休', 'シフト', '勤務予定', '月間', '休日', 'jinjer', 'ジンジャー'] },
+  { title: '公休希望の申請', url: 'holiday-request.html', keywords: ['公休', '休み', '希望', '申請', 'シフト', 'シフト表', '休み希望', '不動産部', 'ゆめすみか'] },
   { title: '本日の出勤者', url: 'today-attendance.html', keywords: ['出勤', '班', 'A班', 'B班', 'C班', '当番'] },
   // 「本日のお休み」(today-off.html)は一時停止中のため検索対象から外している(2026-10-07。再開時は ENABLE_DAYOFFS=true とあわせて戻す):
   // { title: '本日のお休み', url: 'today-off.html', keywords: ['休み', '休暇', '有給', '有休', '半休', '休日', '不在', 'jinjer', 'ジンジャー'] },
@@ -814,4 +815,9 @@ async function pickDefaultStaffTab(tabs) {
     if (g.members && myEmail && g.members.some(e => e.toLowerCase() === myEmail)) return g.id;
   }
   return null;
+}
+
+/** スタッフ予定の部門の切り替えプルダウン(スマホ幅だけ表示。PCはタブ。表示の切り替えは portal.css の .gt-tabs / .gt-select)。groups=[{id,name}] */
+function groupSelectHtml(groups, currentId) {
+  return '<select class="gt-select" aria-label="部門を選ぶ">' + groups.map(g => '<option value="' + esc(g.id) + '"' + (g.id === currentId ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '</select>';
 }

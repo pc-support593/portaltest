@@ -239,16 +239,24 @@ function renderGroupTabs() {
   const current = SHOWROOM_GROUPS.find(g => g.id === state.groupTab) || SHOWROOM_GROUPS[0];
   if (title) title.textContent = `${current.name}のスタッフ予定`;
   const el = document.getElementById('group-tabs');
-  el.innerHTML = visibleGroups().map(g => {
+  el.innerHTML = '<div class="gt-tabs" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' + visibleGroups().map(g => {
     const sel = g.id === state.groupTab;
     return `<button class="hv-site" data-group-tab="${g.id}" style="border:1px solid ${sel ? '#1e5fa8' : '#dfe8f0'};background:${sel ? '#1e5fa8' : '#ffffff'};color:${sel ? '#ffffff' : '#1c2b3a'};font-weight:700;border-radius:9px;padding:8px 18px;font-size:13px;cursor:pointer;font-family:inherit;white-space:nowrap">${esc(g.name)}</button>`;
-  }).join('');
+  }).join('') + '</div>' + groupSelectHtml(visibleGroups(), state.groupTab);
   el.querySelectorAll('[data-group-tab]').forEach(b => b.addEventListener('click', () => {
     if (state.groupTab === b.dataset.groupTab) return;
     state.groupTab = b.dataset.groupTab;
     state.members = {}; // タブ切替時はメンバー一覧も取得し直す
     render();
   }));
+  // スマホ幅(760px以下)ではタブの代わりにプルダウンを出す(表示の切り替えはCSS。選択したときの処理はタブと同じ)
+  const sel = el.querySelector('.gt-select');
+  if (sel) sel.addEventListener('change', () => {
+    if (state.groupTab === sel.value) return;
+    state.groupTab = sel.value;
+    state.members = {};
+    render();
+  });
 }
 
 function renderTimeline() {
