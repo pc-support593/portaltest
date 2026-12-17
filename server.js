@@ -401,15 +401,16 @@ function cleanMyLink(body) {
   return { label, url, char };
 }
 
+const myEmail = req => String(me(req).email || '').toLowerCase();
 const myLinkRow = r => ({ id: r.id, label: r.label, url: r.url, char: r.char });
 
 app.get('/api/my-links', (req, res) => {
-  const rows = db.prepare('SELECT id, label, url, char FROM user_links WHERE email = ? ORDER BY id').all(me(req).email);
+  const rows = db.prepare('SELECT id, label, url, char FROM user_links WHERE email = ? ORDER BY id').all(myEmail(req));
   res.json({ links: rows.map(myLinkRow), max: MY_LINK_MAX });
 });
 
 app.post('/api/my-links', (req, res) => {
-  const email = me(req).email;
+  const email = myEmail(req);
   const v = cleanMyLink(req.body);
   if (v.error) return res.status(400).json({ error: v.error });
   const n = db.prepare('SELECT COUNT(*) AS n FROM user_links WHERE email = ?').get(email).n;
@@ -423,7 +424,7 @@ app.put('/api/my-links/:id', (req, res) => {
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'idが不正です' });
   const v = cleanMyLink(req.body);
   if (v.error) return res.status(400).json({ error: v.error });
-  const r = db.prepare('UPDATE user_links SET label = ?, url = ?, char = ? WHERE id = ? AND email = ?').run(v.label, v.url, v.char, id, me(req).email);
+  const r = db.prepare('UPDATE user_links SET label = ?, url = ?, char = ? WHERE id = ? AND email = ?').run(v.label, v.url, v.char, id, myEmail(req));
   if (!r.changes) return res.status(404).json({ error: '見つかりません' });
   res.json(myLinkRow({ id, ...v }));
 });
@@ -431,7 +432,7 @@ app.put('/api/my-links/:id', (req, res) => {
 app.delete('/api/my-links/:id', (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'idが不正です' });
-  const r = db.prepare('DELETE FROM user_links WHERE id = ? AND email = ?').run(id, me(req).email);
+  const r = db.prepare('DELETE FROM user_links WHERE id = ? AND email = ?').run(id, myEmail(req));
   if (!r.changes) return res.status(404).json({ error: '見つかりません' });
   res.json({ ok: true });
 });

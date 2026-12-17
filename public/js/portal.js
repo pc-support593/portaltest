@@ -254,13 +254,15 @@ function renderTileGrid(elId, items, kind, savedIds) {
     const colorIdx = items.indexOf(l);
     // 外部システム(http/https)へのリンクは新しいタブで開く。ポータル内の遷移(rooms.html等)は同じタブのまま
     const external = /^https?:\/\//i.test(l.url || '');
-    return `
-    <a href="${esc(l.url || '#')}"${external ? ' target="_blank" rel="noopener"' : ''} data-tile-id="${esc(String(l.id))}" draggable="true" title="ドラッグして並べ替え" class="hv-tile" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;border:1px solid #e4eaf1;border-radius:10px;padding:22px 8px;color:#1c2b3a">
-      ${l.mine ? `<span class="my-mark" title="自分用のリンク"></span><button type="button" class="my-edit" data-my-edit="${l.id}" title="編集" aria-label="編集">✎</button>` : ''}
+    const a = `
+    <a href="${esc(l.url || '#')}"${external ? ' target="_blank" rel="noopener"' : ''} title="ドラッグして並べ替え" class="hv-tile" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;border:1px solid #e4eaf1;border-radius:10px;padding:22px 8px;color:#1c2b3a">
+      ${l.mine ? '<span class="my-mark" title="自分用のリンク"></span>' : ''}
       <span style="width:38px;height:38px;border-radius:10px;background:${LINK_COLORS[colorIdx % LINK_COLORS.length]};color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700">${esc(l.char)}</span>
       <span style="font-size:13px;font-weight:500;text-align:center">${tileLabelHtml(l.label)}</span>
       ${l.description ? `<span class="tile-desc" style="font-size:11px;line-height:1.5;color:#6b7d8f;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:-4px">${esc(l.description)}</span>` : ''}
     </a>`;
+    if (!l.mine) return a.replace('<a ', `<a data-tile-id="${esc(String(l.id))}" draggable="true" `);
+    return `<div data-tile-id="${esc(String(l.id))}" draggable="true" style="position:relative;display:flex">${a.replace('<a ', '<a draggable="false" ').replace('style="position:relative;', 'style="flex:1;position:relative;')}<button type="button" class="my-edit" data-my-edit="${l.id}" title="編集" aria-label="編集">✎</button></div>`;
   }).join('');
   if (kind) setupTileDnD(el, kind);
 }
@@ -328,6 +330,8 @@ async function loadMyLinks() {
 
 function setupMyLinks() {
   const grid = document.getElementById('quick-links');
+  if (grid._my) return;
+  grid._my = true;
   grid.addEventListener('click', e => {
     const edit = e.target.closest && e.target.closest('[data-my-edit]');
     if (edit) {
@@ -361,29 +365,35 @@ function openMyLinkForm(link) {
       </div>
     </form>
   </div>`;
-  const close = () => { root.innerHTML = ''; };
-  root.querySelector('#mylink-overlay').addEventListener('click', close);
-  root.querySelector('#mylink-form').addEventListener('click', e => e.stopPropagation());
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const close = () => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); };
+  document.addEventListener('keydown', onKey);
+  const overlay = root.querySelector('#mylink-overlay');
+  let downOnOverlay = false;
+  overlay.addEventListener('mousedown', e => { downOnOverlay = e.target === overlay; });
+  overlay.addEventListener('click', e => { if (e.target === overlay && downOnOverlay) close(); });
   root.querySelector('#ml-cancel').addEventListener('click', close);
   const errEl = root.querySelector('#ml-error');
-  const reload = async () => { await loadMyLinks(); renderQuickLinks(); close(); };
+  const reload = async () => { try { await loadMyLinks(); renderQuickLinks(); } finally { close(); } };
   root.querySelector('#mylink-form').addEventListener('submit', async e => {
     e.preventDefault();
     const body = { label: root.querySelector('#ml-label').value, url: root.querySelector('#ml-url').value, char: root.querySelector('#ml-char').value };
     const btn = root.querySelector('#ml-save'); btn.disabled = true; errEl.textContent = '';
     try {
       await api(link ? `/api/my-links/${link.id}` : '/api/my-links', { method: link ? 'PUT' : 'POST', body });
-      await reload();
     } catch (err) {
       errEl.textContent = (err && err.message) || '保存できませんでした';
       btn.disabled = false;
+      return;
     }
+    await reload();
   });
   const del = root.querySelector('#ml-del');
   if (del) del.addEventListener('click', async () => {
     if (!window.confirm('このマイリンクを削除しますか?')) return;
-    try { await api(`/api/my-links/${link.id}`, { method: 'DELETE' }); await reload(); }
-    catch (err) { errEl.textContent = (err && err.message) || '削除できませんでした'; }
+    try { await api(`/api/my-links/${link.id}`, { method: 'DELETE' }); }
+    catch (err) { errEl.textContent = (err && err.message) || '削除できませんでした'; return; }
+    await reload();
   });
   root.querySelector('#ml-label').focus();
 }

@@ -231,7 +231,7 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
 
 /* マイリンク(業務システムリンクに、自分用のリンクを足す。2026-12-17・ユーザー依頼) */
 .my-mark { position: absolute; top: 7px; right: 7px; width: 10px; height: 10px; border: 2px solid #1e5fa8; border-radius: 50%; box-sizing: border-box; background: transparent; }
-.my-edit { position: absolute; top: 2px; left: 2px; width: 30px; height: 30px; border: none; background: transparent; color: #8a99a8; font-size: 14px; cursor: pointer; border-radius: 6px; font-family: inherit; padding: 0; }
+.my-edit { position: absolute; top: 0; left: 0; width: 40px; height: 40px; border: none; background: transparent; color: #8a99a8; font-size: 14px; cursor: pointer; border-radius: 6px; font-family: inherit; padding: 0; }
 .my-edit:hover { background: #e8edf3; color: #1e5fa8; }
 .my-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed #b5c3d1; border-radius: 10px; padding: 22px 8px; color: #6b7d8f; font-size: 12px; font-weight: 500; text-align: center; cursor: pointer; background: transparent; font-family: inherit; }
 .my-add:hover { background: #f5f8fb; border-color: #1e5fa8; color: #1e5fa8; }
