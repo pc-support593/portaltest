@@ -303,14 +303,14 @@ function setupTileDnD(grid, kind) {
 }
 
 // ---- マイリンク(2026-12-17・ユーザー依頼): 業務システムリンクの並びに、自分用のリンクを混ぜる。本人にしか見えない ----
-const quick = { shared: [], order: [], mine: [], max: 20 };
+const quick = { shared: [], order: [], mine: [], max: 20, ok: false }; // ok=マイリンクのAPIが使えた(使えないサーバーでは「追加」のタイルを出さない)
 const myLinkTile = l => ({ id: -l.id, label: l.label, url: l.url, char: l.char, mine: true });
 
 function renderQuickLinks() {
   renderTileGrid('quick-links', quick.shared.concat(quick.mine.map(myLinkTile)), 'links', quick.order);
   const grid = document.getElementById('quick-links');
   const full = quick.mine.length >= quick.max;
-  grid.insertAdjacentHTML('beforeend', `<button type="button" class="my-add" id="my-add" ${full ? `disabled title="マイリンクは${quick.max}件までです"` : ''}><span class="plus">＋</span><span>${full ? `マイリンクは${quick.max}件までです` : 'マイリンクを追加'}</span></button>`);
+  if (quick.ok) grid.insertAdjacentHTML('beforeend', `<button type="button" class="my-add" id="my-add" ${full ? `disabled title="マイリンクは${quick.max}件までです"` : ''}><span class="plus">＋</span><span>${full ? `マイリンクは${quick.max}件までです` : 'マイリンクを追加'}</span></button>`);
   const legend = document.getElementById('my-legend');
   if (legend) { const on = quick.mine.length > 0; legend.hidden = !on; legend.style.display = on ? 'inline-flex' : 'none'; }
 }
@@ -320,6 +320,7 @@ async function loadMyLinks() {
     const r = await api('/api/my-links');
     quick.mine = r.links || [];
     quick.max = r.max || 20;
+    quick.ok = true;
   } catch (e) {
     console.error('マイリンクの取得に失敗しました', e); // 共通のリンクの表示は止めない
   }
