@@ -384,6 +384,58 @@ app.put('/api/tile-order', (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- マイリンク(2026-12-17・ユーザー依頼: 業務システムリンクに、メンバーが自分用のリンクを足せる) ----
+// 本人にしか見えない(email で絞る)。共通のリンク(links)とは別テーブル(user_links)。並びは user_tile_orders の
+// kind='links' に、マイリンクのIDを負の数(-id)で混ぜて保存する(共通のリンクと同じ並びの中で動かせる。削除済みのIDは画面側で無視される)。
+const MY_LINK_MAX = 20;
+
+function cleanMyLink(body) {
+  const strip = v => String(v ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim();
+  const label = [...strip(body && body.label)].slice(0, 30).join('');
+  const url = String((body && body.url) ?? '').trim();
+  let char = [...strip(body && body.char)].slice(0, 2).join('');
+  if (!label) return { error: '名称を入力してください' };
+  if (url.length > 500) return { error: 'URLが長すぎます(500文字まで)' };
+  if (!/^https?:\/\/[^\s\u0000-\u001f\u007f-\u009f]+$/i.test(url) || !isSafeUrl(url)) return { error: 'URLは http:// または https:// で始まる形で入力してください' };
+  if (!char) char = [...label][0];
+  return { label, url, char };
+}
+
+const myLinkRow = r => ({ id: r.id, label: r.label, url: r.url, char: r.char });
+
+app.get('/api/my-links', (req, res) => {
+  const rows = db.prepare('SELECT id, label, url, char FROM user_links WHERE email = ? ORDER BY id').all(me(req).email);
+  res.json({ links: rows.map(myLinkRow), max: MY_LINK_MAX });
+});
+
+app.post('/api/my-links', (req, res) => {
+  const email = me(req).email;
+  const v = cleanMyLink(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  const n = db.prepare('SELECT COUNT(*) AS n FROM user_links WHERE email = ?').get(email).n;
+  if (n >= MY_LINK_MAX) return res.status(400).json({ error: `マイリンクは${MY_LINK_MAX}件までです。不要なものを削除してください` });
+  const r = db.prepare('INSERT INTO user_links (email, label, url, char) VALUES (?, ?, ?, ?)').run(email, v.label, v.url, v.char);
+  res.status(201).json(myLinkRow({ id: Number(r.lastInsertRowid), ...v }));
+});
+
+app.put('/api/my-links/:id', (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'idが不正です' });
+  const v = cleanMyLink(req.body);
+  if (v.error) return res.status(400).json({ error: v.error });
+  const r = db.prepare('UPDATE user_links SET label = ?, url = ?, char = ? WHERE id = ? AND email = ?').run(v.label, v.url, v.char, id, me(req).email);
+  if (!r.changes) return res.status(404).json({ error: '見つかりません' });
+  res.json(myLinkRow({ id, ...v }));
+});
+
+app.delete('/api/my-links/:id', (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'idが不正です' });
+  const r = db.prepare('DELETE FROM user_links WHERE id = ? AND email = ?').run(id, me(req).email);
+  if (!r.changes) return res.status(404).json({ error: '見つかりません' });
+  res.json({ ok: true });
+});
+
 // ---- お知らせ・全社スケジュールの添付ファイル(2026-10-08・ユーザー指示: 1件につき3つまで・1ファイル10MBまで) ----
 // ファイル本体は data/uploads/<UUID> に保存(元のファイル名は使わない)。DBには名前・大きさ・添付先だけを持つ。
 // アップロード・削除は管理者のみ、ダウンロードはサインイン済みなら誰でも(認証付きAPI経由。URL直打ちでは取得できない)。
@@ -715,6 +767,10 @@ app.put('/api/admin/meeting-kinds', (req, res) => {
 // 班の臨時交代の管理API。/api/admin/:kind という1セグメントの汎用CRUDルートと
 // パスの形が重なってしまうため(例: GET/POST /api/admin/shift-swaps, DELETE /api/admin/shift-swaps/:id)、
 // 汎用ルートより前に登録して先にマッチさせる(でなければ kind='shift-swaps' が KINDS になく 404 になる)
+// 注意: 汎用の /api/admin/:kind より前に登録する(後だと /api/admin/holiday/... が汎用ルートに吸われる)
+// ---- 公休希望の申請(2026-11-18。src/holiday.js)。メンバーは自分の分だけ、一覧・CSVは管理者だけ ----
+require('./src/holiday').register(app, db, { me, requireAdmin, jstNow, httpError });
+
 app.get('/api/admin/shift-swaps', (req, res) => {
   if (!requireAdmin(req, res)) return;
   const { from } = req.query;

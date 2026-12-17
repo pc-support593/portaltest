@@ -255,7 +255,8 @@ function renderTileGrid(elId, items, kind, savedIds) {
     // 外部システム(http/https)へのリンクは新しいタブで開く。ポータル内の遷移(rooms.html等)は同じタブのまま
     const external = /^https?:\/\//i.test(l.url || '');
     return `
-    <a href="${esc(l.url || '#')}"${external ? ' target="_blank" rel="noopener"' : ''} data-tile-id="${esc(String(l.id))}" draggable="true" title="ドラッグして並べ替え" class="hv-tile" style="display:flex;flex-direction:column;align-items:center;gap:10px;border:1px solid #e4eaf1;border-radius:10px;padding:22px 8px;color:#1c2b3a">
+    <a href="${esc(l.url || '#')}"${external ? ' target="_blank" rel="noopener"' : ''} data-tile-id="${esc(String(l.id))}" draggable="true" title="ドラッグして並べ替え" class="hv-tile" style="position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;border:1px solid #e4eaf1;border-radius:10px;padding:22px 8px;color:#1c2b3a">
+      ${l.mine ? `<span class="my-mark" title="自分用のリンク"></span><button type="button" class="my-edit" data-my-edit="${l.id}" title="編集" aria-label="編集">✎</button>` : ''}
       <span style="width:38px;height:38px;border-radius:10px;background:${LINK_COLORS[colorIdx % LINK_COLORS.length]};color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700">${esc(l.char)}</span>
       <span style="font-size:13px;font-weight:500;text-align:center">${tileLabelHtml(l.label)}</span>
       ${l.description ? `<span class="tile-desc" style="font-size:11px;line-height:1.5;color:#6b7d8f;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:-4px">${esc(l.description)}</span>` : ''}
@@ -267,6 +268,8 @@ function renderTileGrid(elId, items, kind, savedIds) {
 /** タイルのドラッグ&ドロップ(HTML5 DnD)。ドロップ位置は、カーソルが乗っているタイルの左右どちら寄りかで決め、
     終了時に並びをサーバーへ保存する(失敗しても画面の並びはそのまま。次回表示で保存済みの並びに戻る) */
 function setupTileDnD(grid, kind) {
+  if (grid._dnd) return;
+  grid._dnd = true;
   let dragged = null;
   grid.addEventListener('dragstart', e => {
     const tile = e.target.closest && e.target.closest('[data-tile-id]');
@@ -290,13 +293,98 @@ function setupTileDnD(grid, kind) {
     if (!dragged) return;
     dragged.style.opacity = '';
     dragged = null;
-    const ids = [...grid.querySelectorAll('[data-tile-id]')].map(t => Number(t.dataset.tileId)).filter(Number.isInteger);
+    const ids = [...grid.querySelectorAll('[data-tile-id]')].map(t => Number(t.dataset.tileId)).filter(Number.isInteger); // マイリンクは負の数(-id)
     try {
       await api('/api/tile-order', { method: 'PUT', body: { kind, ids } });
     } catch (e) {
       console.error('リンクの並びの保存に失敗しました', e);
     }
   });
+}
+
+// ---- マイリンク(2026-12-17・ユーザー依頼): 業務システムリンクの並びに、自分用のリンクを混ぜる。本人にしか見えない ----
+const quick = { shared: [], order: [], mine: [], max: 20 };
+const myLinkTile = l => ({ id: -l.id, label: l.label, url: l.url, char: l.char, mine: true });
+
+function renderQuickLinks() {
+  renderTileGrid('quick-links', quick.shared.concat(quick.mine.map(myLinkTile)), 'links', quick.order);
+  const grid = document.getElementById('quick-links');
+  const full = quick.mine.length >= quick.max;
+  grid.insertAdjacentHTML('beforeend', `<button type="button" class="my-add" id="my-add" ${full ? `disabled title="マイリンクは${quick.max}件までです"` : ''}><span class="plus">＋</span><span>${full ? `マイリンクは${quick.max}件までです` : 'マイリンクを追加'}</span></button>`);
+  const legend = document.getElementById('my-legend');
+  if (legend) { const on = quick.mine.length > 0; legend.hidden = !on; legend.style.display = on ? 'inline-flex' : 'none'; }
+}
+
+async function loadMyLinks() {
+  try {
+    const r = await api('/api/my-links');
+    quick.mine = r.links || [];
+    quick.max = r.max || 20;
+  } catch (e) {
+    console.error('マイリンクの取得に失敗しました', e); // 共通のリンクの表示は止めない
+  }
+}
+
+function setupMyLinks() {
+  const grid = document.getElementById('quick-links');
+  grid.addEventListener('click', e => {
+    const edit = e.target.closest && e.target.closest('[data-my-edit]');
+    if (edit) {
+      e.preventDefault(); e.stopPropagation();
+      const link = quick.mine.find(l => l.id === -Number(edit.dataset.myEdit));
+      if (link) openMyLinkForm(link);
+      return;
+    }
+    const add = e.target.closest && e.target.closest('#my-add');
+    if (add && !add.disabled) openMyLinkForm(null);
+  });
+}
+
+function openMyLinkForm(link) {
+  const root = document.getElementById('modal-root');
+  const input = 'width:100%;box-sizing:border-box;border:1px solid #dfe8f0;border-radius:8px;padding:9px 10px;font-size:14px;font-family:inherit';
+  root.innerHTML = `
+  <div id="mylink-overlay" style="position:fixed;inset:0;background:rgba(20,40,65,0.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100">
+    <form id="mylink-form" style="background:#ffffff;border-radius:12px;width:100%;max-width:420px;padding:20px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 30px rgba(20,40,65,0.25)">
+      <h3 style="margin:0;font-size:16px">${link ? 'マイリンクを編集' : 'マイリンクを追加'}</h3>
+      <p style="margin:0;font-size:12px;color:#6b7d8f">あなただけに表示されます。他の人には見えません。</p>
+      <label style="font-size:12px;font-weight:700">名称(30文字まで)<input id="ml-label" maxlength="30" required style="${input};margin-top:4px" value="${esc(link ? link.label : '')}"></label>
+      <label style="font-size:12px;font-weight:700">URL(https:// から)<input id="ml-url" type="url" maxlength="500" required placeholder="https://" style="${input};margin-top:4px" value="${esc(link ? link.url : '')}"></label>
+      <label style="font-size:12px;font-weight:700">頭文字(2文字まで。空欄なら名称の1文字目)<input id="ml-char" maxlength="2" style="${input};margin-top:4px;width:80px" value="${esc(link ? link.char : '')}"></label>
+      <p id="ml-error" role="alert" style="margin:0;font-size:12px;color:#c0392b;min-height:16px"></p>
+      <div style="display:flex;gap:8px;align-items:center">
+        ${link ? '<button type="button" id="ml-del" style="border:1px solid #e0b4b4;background:#ffffff;color:#c0392b;border-radius:8px;padding:9px 14px;font-size:13px;cursor:pointer;font-family:inherit">削除</button>' : ''}
+        <span style="flex:1"></span>
+        <button type="button" id="ml-cancel" style="border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:9px 14px;font-size:13px;cursor:pointer;font-family:inherit">キャンセル</button>
+        <button type="submit" id="ml-save" class="hv-btn-primary" style="border:none;background:#1e5fa8;color:#ffffff;font-weight:700;border-radius:8px;padding:9px 18px;font-size:13px;cursor:pointer;font-family:inherit">保存</button>
+      </div>
+    </form>
+  </div>`;
+  const close = () => { root.innerHTML = ''; };
+  root.querySelector('#mylink-overlay').addEventListener('click', close);
+  root.querySelector('#mylink-form').addEventListener('click', e => e.stopPropagation());
+  root.querySelector('#ml-cancel').addEventListener('click', close);
+  const errEl = root.querySelector('#ml-error');
+  const reload = async () => { await loadMyLinks(); renderQuickLinks(); close(); };
+  root.querySelector('#mylink-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const body = { label: root.querySelector('#ml-label').value, url: root.querySelector('#ml-url').value, char: root.querySelector('#ml-char').value };
+    const btn = root.querySelector('#ml-save'); btn.disabled = true; errEl.textContent = '';
+    try {
+      await api(link ? `/api/my-links/${link.id}` : '/api/my-links', { method: link ? 'PUT' : 'POST', body });
+      await reload();
+    } catch (err) {
+      errEl.textContent = (err && err.message) || '保存できませんでした';
+      btn.disabled = false;
+    }
+  });
+  const del = root.querySelector('#ml-del');
+  if (del) del.addEventListener('click', async () => {
+    if (!window.confirm('このマイリンクを削除しますか?')) return;
+    try { await api(`/api/my-links/${link.id}`, { method: 'DELETE' }); await reload(); }
+    catch (err) { errEl.textContent = (err && err.message) || '削除できませんでした'; }
+  });
+  root.querySelector('#ml-label').focus();
 }
 
 function renderTodayEvents(events) {
@@ -742,8 +830,10 @@ async function renderShiftBadge() {
     });
     // メンバー個人のリンクの並び(取得に失敗しても登録順で表示する)
     const savedOrder = async kind => (await api(`/api/tile-order?kind=${kind}`).catch(() => ({ ids: [] }))).ids || [];
-    const [linkOrder, policyOrder, toolOrder] = await Promise.all([savedOrder('links'), savedOrder('policies'), savedOrder('tools')]);
-    renderTileGrid('quick-links', content.links, 'links', linkOrder);
+    const [linkOrder, policyOrder, toolOrder] = await Promise.all([savedOrder('links'), savedOrder('policies'), savedOrder('tools'), loadMyLinks()]);
+    quick.shared = content.links; quick.order = linkOrder;
+    setupMyLinks();
+    renderQuickLinks();
     renderTileGrid('policy-links', content.policies, 'policies', policyOrder);
     const tools = content.tools || [];
     renderTileGrid('tool-links', tools, 'tools', toolOrder);

@@ -151,6 +151,15 @@ function migrate(db) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY (email, kind)
     );
+    CREATE TABLE IF NOT EXISTS user_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,           -- 持ち主(ユーザーの同一性はメールで判定。本人にしか見せない)
+      label TEXT NOT NULL,           -- 名称(30字まで)
+      url TEXT NOT NULL,             -- http(s)のみ(500字まで)
+      char TEXT NOT NULL DEFAULT '', -- タイルの頭文字(2字まで)
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_links_email ON user_links(email);
     CREATE TABLE IF NOT EXISTS shift_teams (
       email TEXT PRIMARY KEY,
       calendar_group TEXT NOT NULL,  -- 'sunday_off' | 'wednesday_off'
