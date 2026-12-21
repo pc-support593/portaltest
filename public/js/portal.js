@@ -123,7 +123,7 @@ function renderModal() {
         </div>
       </div>` : ''}
       <div style="padding:14px 26px;border-top:1px solid #e4ebf2;display:flex;align-items:center">
-        <span style="font-size:12px;color:#8a99a8">発信: ${esc(m.owner)}</span>
+        <!-- 発信元の表示は一時的にやめた(2026-12-21・ユーザー指示。別部門の人もお知らせを登録するため。再開は登録者の部署を保存する方式で検討) -->
         <button class="hv-btn-plain" data-close style="margin-left:auto;border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:8px 20px;cursor:pointer;color:#1c2b3a;font-size:13px;font-weight:500;font-family:inherit">閉じる</button>
       </div>
     </div>
