@@ -38,12 +38,6 @@ function hrRender() {
     body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">申請できる月がまだ登録されていません。</p>';
     return;
   }
-  if (state.days == null) {
-    const [y0, m0] = state.month.split('-').map(Number);
-    hrEl('hr-title').textContent = `${y0}年${m0}月`;
-    body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">この月の休み日数がまだ登録されていません。</p>';
-    return;
-  }
   const [y, m] = state.month.split('-').map(Number);
   hrEl('hr-title').textContent = `${y}年${m}月`;
   const idx = state.months.findIndex(x => x.month === state.month);
@@ -51,11 +45,14 @@ function hrRender() {
   hrEl('hr-next').disabled = idx < 0 || idx >= state.months.length - 1;
   hrEl('hr-prev').style.opacity = hrEl('hr-prev').disabled ? '0.35' : '1';
   hrEl('hr-next').style.opacity = hrEl('hr-next').disabled ? '0.35' : '1';
-
+  if (state.days == null && !saved.size) { // 休み日数が未登録で、申請も無い月(前の月は閲覧のみ)
+    body.innerHTML = `<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">${state.locked && state.lockReason ? esc(state.lockReason) + '。' : ''}この月の休み日数がまだ登録されていません。</p>`;
+    return;
+  }
   const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
   const locked = state.locked;
-  const over = picked.size >= state.days;
+  const over = state.days != null && picked.size >= state.days;
   const cells = [];
   for (let i = 0; i < first; i++) cells.push('<div></div>');
   for (let d = 1; d <= n; d++) {
@@ -68,8 +65,9 @@ function hrRender() {
     const bg = on ? '#d64545' : past ? '#f4f6f9' : '#ffffff';
     cells.push(`<button type="button" data-date="${date}" ${disabled ? 'disabled' : ''} aria-pressed="${on}" style="height:48px;border:1px solid ${on ? '#d64545' : '#dfe8f0'};border-radius:8px;background:${bg};color:${color};font-size:15px;font-weight:${on ? 700 : 500};font-family:inherit;cursor:${disabled ? 'default' : 'pointer'};opacity:${disabled && !on ? 0.45 : 1};padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15">${d}${on ? '<span style="font-size:10px;font-weight:700">休</span>' : ''}</button>`);
   }
-  const remain = state.days - picked.size;
-  const counter = remain >= 0
+  const remain = state.days == null ? 0 : state.days - picked.size;
+  const counter = state.days == null ? `選択 <b style="color:#d64545">${picked.size}日</b>`
+    : remain >= 0
     ? `今月の休み日数 <b>${state.days}日</b> ／ 選択 <b style="color:#d64545">${picked.size}日</b>(残り${remain}日)`
     : `選択が休み日数を超えています(${picked.size}日)`;
   const notice = locked
@@ -116,7 +114,7 @@ function hrGo(n) {
   if (!state || !state.month) return;
   if (hrDirty() && !confirm('保存していない変更があります。破棄して移動しますか?')) return;
   const idx = state.months.findIndex(x => x.month === state.month);
-  const target = state.months[idx + n]; // 暦の隣ではなく、休み日数が登録済みの隣の月へ移る
+  const target = state.months[idx + n]; // 今月の前後2か月の範囲で、隣の月へ移る
   if (!target) return;
   hrLoad(target.month).catch(e => { hrEl('hr-body').innerHTML = `<p style="margin:0;color:#c05a5a;font-size:13px">読み込みに失敗しました: ${esc(e.message || e)}</p>`; });
 }
@@ -133,7 +131,7 @@ function hrGo(n) {
       const d = t.dataset.date;
       if (!d || !state || state.locked) return;
       if (picked.has(d)) picked.delete(d);
-      else if (picked.size < state.days) picked.add(d);
+      else if (state.days != null && picked.size < state.days) picked.add(d);
       hrRender();
     });
     window.addEventListener('beforeunload', ev => { if (hrDirty()) { ev.preventDefault(); ev.returnValue = ''; } });

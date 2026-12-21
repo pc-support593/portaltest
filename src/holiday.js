@@ -32,10 +32,22 @@ function weekdayOf(date) {
 
 /** 本人がその月を変更できるか。変更できないときは理由(画面に出す文)を返す。純粋な関数 */
 function lockReasonOf(quota, month, today) {
+  if (month < today.slice(0, 7)) return 'すでに終わった月です(閲覧のみ)';
   if (!quota) return 'この月の休み日数がまだ登録されていません';
-  if (month < today.slice(0, 7)) return 'すでに終わった月です';
   if (quota.deadline && today > quota.deadline) return `締め切り(${quota.deadline})を過ぎています`;
   return '';
+}
+
+/** 本人が見られる月の範囲: 今月の前後2か月(2026-12-22・ユーザー指示)。START_MONTH より前は含めない。純粋な関数 */
+function viewMonthsOf(today) {
+  const [y, m] = today.slice(0, 7).split('-').map(Number);
+  const out = [];
+  for (let i = -2; i <= 2; i++) {
+    const d = new Date(Date.UTC(y, m - 1 + i, 1));
+    const mm = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (mm >= START_MONTH) out.push(mm);
+  }
+  return out;
 }
 
 /** 申請された日付の配列を検証して整える。エラーなら文言を返す */
@@ -94,11 +106,15 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     const today = jstNow().date;
     const t = targetByEmail(emailOf(req));
     if (!t) return res.json({ target: false });
-    const months = db.prepare('SELECT month, days, deadline FROM holiday_quota WHERE month >= ? AND month >= ? ORDER BY month')
-      .all(today.slice(0, 7), START_MONTH);
+    // 見られる月=今月の前後2か月(前の月は閲覧のみ・今月以降は締め切りまで変更できる)。休み日数が未登録の月も一覧に出す(days=null)
+    const months = viewMonthsOf(today).map(mm => { const q = quotaOf(mm); return { month: mm, days: q ? q.days : null, deadline: q ? q.deadline : '' }; });
     let month = String(req.query.month || '');
-    if (!month) month = (months[0] && months[0].month) || '';
     if (month && !MONTH_RE.test(month)) return res.status(400).json({ error: '月の形式が不正です' });
+    if (month && !months.some(x => x.month === month)) return res.status(400).json({ error: '見られるのは、今月の前後2か月です' });
+    if (!month) { // 既定の月: 今月以降で休み日数が登録済みの最初の月。なければ今月(範囲内の最初の月)
+      const cur = months.filter(x => x.month >= today.slice(0, 7));
+      month = ((cur.find(x => x.days != null) || cur[0] || months[months.length - 1]) || {}).month || '';
+    }
     if (!month) return res.json({ target: true, name: t.name, month: '', months, today });
     const quota = quotaOf(month);
     const lock = lockReasonOf(quota, month, today);
@@ -217,4 +233,4 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   });
 }
 
-module.exports = { register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };
+module.exports = { viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };
