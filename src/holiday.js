@@ -86,6 +86,35 @@ function buildCsv(month, members) {
   return lines.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/** 文字列をShift_JIS(CP932)のバイト列にする。Node標準にはデコーダしか無いので、全2バイト符号を復号して逆引き表を作る(初回のみ)。
+    変換できない文字は「?」にして unmappable に集める。jinjerのCSV(Shift_JIS)用。純粋な関数 */
+let sjisMap = null;
+function sjisTable() {
+  if (sjisMap) return sjisMap;
+  const dec = new TextDecoder('shift_jis');
+  const map = new Map();
+  const put = (ch, bytes) => { if (ch && ch.length === 1 && ch !== '\uFFFD' && !map.has(ch)) map.set(ch, bytes); };
+  for (let b = 0x20; b <= 0x7e; b++) put(String.fromCharCode(b), [b]);
+  for (let b = 0xa1; b <= 0xdf; b++) put(dec.decode(Uint8Array.of(b)), [b]);
+  for (let hi = 0x81; hi <= 0xfc; hi++) {
+    if ((hi > 0x9f && hi < 0xe0) || hi === 0xed || hi === 0xee) continue; // ED・EEはFA〜FCと重複する「NEC選定IBM拡張」。標準のCP932に合わせてFA〜FC側を使う
+    for (let lo = 0x40; lo <= 0xfc; lo++) { if (lo === 0x7f) continue; put(dec.decode(Uint8Array.of(hi, lo)), [hi, lo]); }
+  }
+  sjisMap = map;
+  return map;
+}
+function encodeSjis(str) {
+  const map = sjisTable();
+  const out = [];
+  const bad = new Set();
+  for (const ch of String(str)) {
+    if (ch === '\r' || ch === '\n') { out.push(ch.charCodeAt(0)); continue; }
+    const b = map.get(ch);
+    if (b) out.push(...b); else { out.push(0x3f); bad.add(ch); }
+  }
+  return { bytes: Buffer.from(out), unmappable: [...bad] };
+}
+
 function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   const nowIso = () => new Date().toISOString();
   const emailOf = req => String(me(req).email || '').trim().toLowerCase();
@@ -193,7 +222,9 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     db.prepare('SELECT employee_id, date FROM holiday_requests WHERE date >= ? AND date <= ? ORDER BY date').all(`${month}-01`, `${month}-31`)
       .forEach(r => { if (byEmp.has(r.employee_id)) byEmp.get(r.employee_id).push(r.date); });
     const csv = buildCsv(month, targets.map(t => ({ ...t, dates: byEmp.get(t.employee_id) })));
-    res.json({ filename: `公休希望_${month}.csv`, csv });
+    const enc = encodeSjis(csv);
+    // csv=UTF-8の文字列(確認用)、csvSjis=jinjerへ取り込むShift_JISのバイト列(base64)、unmappable=Shift_JISにできず「?」にした文字
+    res.json({ filename: `公休希望_${month}.csv`, csv, csvSjis: enc.bytes.toString('base64'), unmappable: enc.unmappable });
   });
 
   /** 対象者の入れ替え。管理画面がMS365グループから集めた一覧({employee_id, email, name, dept})を受け取る。
@@ -233,4 +264,4 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   });
 }
 
-module.exports = { viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };
+module.exports = { encodeSjis, viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };

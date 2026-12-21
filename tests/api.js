@@ -358,6 +358,10 @@ const files = {
   check('公休: 管理者の一覧(対象2人・本人の申請・日数)', hl_ov.members.length === 2 && hl_ov.days === 3 && hl_ov.members.find(p => p.employee_id === '9001').dates.join() === '2027-01-20' && hl_ov.members.find(p => p.employee_id === '9002').dates.length === 0, JSON.stringify(hl_ov).slice(0, 200));
   const hl_ex = (await json('GET', '/api/admin/holiday/export?month=2027-01')).data;
   check('公休: CSV出力(ファイル名・従業員ID・所)', hl_ex.filename === '公休希望_2027-01.csv' && hl_ex.csv.includes('9001,') && hl_ex.csv.split('\r\n')[0].startsWith('2027年,1月,1,2') && (hl_ex.csv.match(/所/g) || []).length === 1, hl_ex.csv.slice(0, 120));
+  const hl_sj = Buffer.from(hl_ex.csvSjis, 'base64');
+  check('公休: CSVはShift_JIS(BOMなし・復号すると元のCSVと一致)', hl_sj[0] === 0x32 && hl_sj[0] !== 0xef && new TextDecoder('shift_jis').decode(hl_sj) === hl_ex.csv && Array.isArray(hl_ex.unmappable), hl_sj.slice(0, 8).toString('hex'));
+  const hl_enc = hl_H.encodeSjis('髙﨑 太郎😀');
+  check('公休: Shift_JIS変換(髙・﨑は変換でき、絵文字は?+報告)', hl_enc.bytes.includes(0xfb) && hl_enc.unmappable.join('') === '😀', JSON.stringify(hl_enc.unmappable));
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '2026-01-01' });
   check('公休: 締め切りを過ぎると本人は変更できない(409)・画面データも変更不可。管理者の一覧は見られる', (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-21'] })).status === 409 && (await json('GET', '/api/holiday/me?month=2027-01')).data.locked === true && (await json('GET', '/api/admin/holiday/overview?month=2027-01')).status === 200);
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '' });

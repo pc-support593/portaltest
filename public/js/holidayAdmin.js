@@ -124,8 +124,12 @@ async function haSaveQuota(month) {
 async function haDownload() {
   try {
     const r = await api(`/api/admin/holiday/export?month=${encodeURIComponent(haMonth)}`);
+    // jinjerのテンプレートと同じ Shift_JIS(BOMなし)で渡す(サーバーが変換済み)
+    const bin = atob(r.csvSjis);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    if (r.unmappable && r.unmappable.length) alert(`Shift_JISにできない文字があり「?」になりました: ${r.unmappable.join(' ')}\n該当の氏名をjinjerの表記に合わせて確認してください。`);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + r.csv], { type: 'text/csv;charset=utf-8' }));
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/csv' }));
     a.download = r.filename;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -207,7 +211,7 @@ function haRender() {
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <select id="ha-month" style="${inp}">${haMonths().map(m => `<option value="${m}" ${m === haMonth ? 'selected' : ''}>${m.replace('-', '年')}月</option>`).join('')}</select>
           <button id="ha-csv" type="button" style="${btn}">jinjer登録用CSVをダウンロード</button>
-          <span style="font-size:11px;color:#8a99a8">休みの日は「所」、それ以外は空欄。形式は manual/template/CSV登録用テンプレート.csv と同じ並びです</span>
+          <span style="font-size:11px;color:#8a99a8">休みの日は「所」、それ以外は空欄。文字コードはShift_JISで、jinjerのCSV登録用テンプレートと同じ並びです</span>
         </div>
         <div id="ha-overview">${haOverviewHtml(haOverview)}</div>
       </section>
