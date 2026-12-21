@@ -41,6 +41,14 @@ const files = {
   check('お知らせの固定(pinned)が保存される', ((await json('GET', '/api/content')).data.news.find(n => n.id === pin) || {}).pinned === '1');
   await json('PUT', `/api/admin/news/${pin}`, { title: '固定テスト2' });
   check('pinnedを送らない更新では固定が外れない', ((await json('GET', '/api/content')).data.news.find(n => n.id === pin) || {}).pinned === '1');
+  // 発信元(2026-12-21): 登録時に送られた部署だけを保存し、変更では上書きしない。制御文字を除き30字まで。お知らせ以外には保存しない
+  const own = (await json('POST', '/api/admin/news', { title: '発信元テスト', owner: ' 営業部\u0007 ' })).data.id;
+  const ownOf = async id => ((await json('GET', '/api/content')).data.news.find(n => n.id === id) || {}).owner;
+  check('お知らせの発信元(owner)は登録時に保存される(制御文字は除く)', await ownOf(own) === '営業部');
+  await json('PUT', `/api/admin/news/${own}`, { title: '発信元テスト2', owner: '総務部' });
+  check('お知らせの発信元は変更(PUT)では上書きされない', await ownOf(own) === '営業部');
+  const ownLong = (await json('POST', '/api/admin/news', { title: '長い発信元', owner: 'あ'.repeat(40) })).data.id;
+  check('お知らせの発信元は30字までに切る・送らなければ空', (await ownOf(ownLong)).length === 30 && await ownOf(pin) === '');
   check('存在しないAPIは404', (await json('GET', '/api/no-such')).status === 404);
   // トップの配置: 個人が並べ替えたか(custom)。スマホの並びの切り替えに使う(2026-11-06)
   const lay0 = (await json('GET', '/api/layout')).data;

@@ -149,6 +149,11 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     check('お知らせ(スマホ): 詳細にもカテゴリが出ない', await br.evaluate(`!!document.getElementById('modal-box') && document.querySelectorAll('#modal-box .news-tag').length === 1 && ${tagsShown} === 0`));
     await br.evaluate("closeModal(); openNewsListModal([{ tag: '総務', title: 'N-過去', date: '2026-01-05' }])");
     check('お知らせ(スマホ): 過去のお知らせの一覧にもカテゴリが出ない', await br.evaluate(`/N-過去/.test(document.body.textContent) && document.querySelectorAll('.news-tag').length >= 1 && ${tagsShown} === 0`));
+    // 発信元(2026-12-21): お知らせの詳細は、発信元(登録した人の部署)があるときだけ「発信: ○○」を出す。全社行事の詳細には出さない
+    await br.evaluate("closeModal(); openModal({ isNews: true, tag: '総務', title: 'N-部署あり', date: '12/21 掲載', body: 'b', owner: '営業部', attachments: [] })");
+    check('お知らせの詳細: 発信元があれば「発信: 営業部」を出す', await br.evaluate("/発信: 営業部/.test(document.getElementById('modal-box').textContent)"));
+    await br.evaluate("closeModal(); openModal({ isNews: true, tag: '総務', title: 'N-部署なし', date: '12/21 掲載', body: 'b', owner: '', attachments: [] })");
+    check('お知らせの詳細: 発信元が空なら「発信」を出さない', await br.evaluate("!/発信/.test(document.getElementById('modal-box').textContent)"));
     await br.evaluate("closeModal(); openModal({ tag: '全社行事', tagColor: '#2f6f8f', tagBg: '#e5f0f7', date: '1/1', title: 'S-行事', body: '', owner: '総務部', attachments: [] })");
     check('全社スケジュールの詳細(スマホ): 「全社行事」の表示は残る', await br.evaluate("[...document.querySelectorAll('#modal-box span')].some(s => s.textContent === '全社行事' && s.getClientRects().length > 0)"));
     await br.evaluate("closeModal()");

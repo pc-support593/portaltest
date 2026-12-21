@@ -123,7 +123,7 @@ function renderModal() {
         </div>
       </div>` : ''}
       <div style="padding:14px 26px;border-top:1px solid #e4ebf2;display:flex;align-items:center">
-        <!-- 発信元の表示は一時的にやめた(2026-12-21・ユーザー指示。別部門の人もお知らせを登録するため。再開は登録者の部署を保存する方式で検討) -->
+        ${m.owner ? `<span style="font-size:12px;color:#8a99a8">発信: ${esc(m.owner)}</span>` : ''}
         <button class="hv-btn-plain" data-close style="margin-left:auto;border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:8px 20px;cursor:pointer;color:#1c2b3a;font-size:13px;font-weight:500;font-family:inherit">閉じる</button>
       </div>
     </div>
@@ -152,7 +152,7 @@ window.addEventListener('portal:me-updated', e => { if (e.detail) renderGreeting
 /** お知らせ1件の詳細モーダルを開く */
 function openNewsDetail(n) {
   const ts = TAG_STYLES[n.tag] || DEFAULT_TAG;
-  openModal({ isNews: true, tag: n.tag, tagColor: ts[0], tagBg: ts[1], date: `${fmtMD(n.date)} 掲載`, title: n.title, body: n.body, owner: n.owner || '総務部', attachments: n.attachments || [] });
+  openModal({ isNews: true, tag: n.tag, tagColor: ts[0], tagBg: ts[1], date: `${fmtMD(n.date)} 掲載`, title: n.title, body: n.body, owner: n.owner || '', attachments: n.attachments || [] });
 }
 
 // ---- お知らせの「重要」「固定」を上に・「NEW」バッジ(2026-10-13・ユーザー指示。トップのお知らせだけ。過去のお知らせは変更なし) ----
@@ -421,7 +421,7 @@ function renderTodayEvents(events) {
 
 /** 全社スケジュール1件の詳細モーダルを開く */
 function openScheduleDetail(s) {
-  openModal({ tag: '全社行事', tagColor: '#2f6f8f', tagBg: '#e5f0f7', date: `${fmtMD(s.date)} ・ ${s.sub}`, title: s.title, body: s.body, owner: '総務部', attachments: s.attachments || [] });
+  openModal({ tag: '全社行事', tagColor: '#2f6f8f', tagBg: '#e5f0f7', date: `${fmtMD(s.date)} ・ ${s.sub}`, title: s.title, body: s.body, owner: '', attachments: s.attachments || [] });
 }
 
 /** トップの全社スケジュール欄: 選択中の月のものだけ表示(既定は今月。ユーザー指示 2026-08-21・月の切り替えは2026-10-08追加)。

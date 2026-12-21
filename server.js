@@ -824,6 +824,12 @@ app.post('/api/admin/:kind', (req, res) => {
   const info = db.prepare(
     `INSERT INTO ${kind} (${fields.join(', ')}) VALUES (${fields.map(() => '?').join(', ')})`
   ).run(...fields.map(f => row[f]));
+  // お知らせの発信元=登録した人の部署。画面がMS365から取って送る(サーバーはGraphを呼べないため。登録できるのは管理者・お知らせ編集担当だけ)。
+  // 登録時にだけ保存し、変更(PUT)では上書きしない(後から別の人が直しても発信元は変わらない)。制御文字を除き30字まで
+  if (kind === 'news') {
+    const owner = Array.from(String((req.body && req.body.owner) ?? '').replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim()).slice(0, 30).join('');
+    if (owner) db.prepare('UPDATE news SET owner = ? WHERE id = ?').run(owner, Number(info.lastInsertRowid));
+  }
   res.json({ id: Number(info.lastInsertRowid) });
 });
 

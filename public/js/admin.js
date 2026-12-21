@@ -601,7 +601,10 @@ function renderModal() {
     try {
       let savedId = state.editId;
       if (isEdit) await api(`/api/admin/${state.tab}/${state.editId}`, { method: 'PUT', body: payload });
-      else savedId = (await api(`/api/admin/${state.tab}`, { method: 'POST', body: payload })).id;
+      else {
+        if (state.tab === 'news') payload.owner = await myDepartment(); // 発信元=登録した人の部署(登録時だけ。取得できなければ空=表示しない)
+        savedId = (await api(`/api/admin/${state.tab}`, { method: 'POST', body: payload })).id;
+      }
 
       // 選んだ添付ファイルをアップロード。失敗したものがあれば、項目は保存済みのまま編集画面に戻して理由を示す
       const files = cfg2.hasBody ? (state.draft.newFiles || []) : [];
@@ -653,3 +656,19 @@ function render() {
       `<div style="padding:24px;font-size:13px;color:#c05a5a">読み込みに失敗しました: ${esc(e.message || e)}</div>`;
   }
 })();
+
+/** 自分の部署(MS365の department)。お知らせの発信元に使う。取得できない・devモードのときは空文字(発信元は表示されない)。
+    画面を止めないよう8秒で打ち切る(P004)。同じ画面の間は結果を使い回す */
+let _myDepartmentPromise = null;
+function myDepartment() {
+  if (!_myDepartmentPromise) {
+    _myDepartmentPromise = withTimeout((async () => {
+      if (Auth.mode !== 'entra') return '';
+      const token = await Auth.getGraphToken(['User.Read']);
+      const res = await fetch('https://graph.microsoft.com/v1.0/me?$select=department', { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return String((await res.json()).department || '').trim();
+    })(), 8000, '部署の取得がタイムアウトしました').catch(e => { console.error('自分の部署を取得できませんでした(発信元なしで保存します)', e); _myDepartmentPromise = null; return ''; });
+  }
+  return _myDepartmentPromise;
+}
