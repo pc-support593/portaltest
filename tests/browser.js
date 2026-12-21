@@ -263,6 +263,8 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     const MQ = "JSON.stringify({ n: document.querySelectorAll('#month-grid [data-month-day]').length, title: document.getElementById('month-title').textContent, ev: document.querySelectorAll('#month-grid .mv-cell:not(.mv-other) .mv-ev').length, dwHidden: getComputedStyle(document.getElementById('dw-grid')).display === 'none', monthShown: !document.getElementById('month-view').hidden, dayNav: getComputedStyle(document.getElementById('date-label')).display, pressed: document.getElementById('view-month').getAttribute('aria-pressed'), head: [...document.querySelectorAll('#month-grid .mv-head')].map(e => e.textContent).join('') })";
     const dayShown = await br.evaluate("getComputedStyle(document.getElementById('dw-grid')).display !== 'none' && document.getElementById('month-view').hidden");
     check('月の予定: 初めは「日・週」の画面(月は隠れている)', dayShown);
+    const rl = JSON.parse(await br.evaluate("(() => { const c = document.getElementById('create-event').getBoundingClientRect(); const r = document.getElementById('rooms-link').getBoundingClientRect(); const rs = document.getElementById('site-grid').closest('section').getBoundingClientRect(); const ls = document.getElementById('personal-events').closest('section').getBoundingClientRect(); return JSON.stringify({ cr: c.right, ct: c.top, rl: r.left, rt: r.top, rb: r.bottom, rsl: rs.left, rst: rs.top, lsr: ls.right }); })()"));
+    check('スケジュール(1280px): 予約リンクは右の枠(会議室・社用車の空き状況)の真上・左端にそろう。「＋予定を作成」は左の枠の右端(元の位置)', Math.abs(rl.rl - rl.rsl) < 4 && rl.rb <= rl.rst && Math.abs(rl.cr - rl.lsr) < 4 && Math.abs(rl.rt - rl.ct) < 6, JSON.stringify(rl));
     check('月の予定: 初めの表示で「日・週」のボタンが選択済み(青)、「月」は白', await br.evaluate("getComputedStyle(document.getElementById('view-week')).backgroundColor === 'rgb(30, 95, 168)' && getComputedStyle(document.getElementById('view-month')).backgroundColor === 'rgb(255, 255, 255)'"));
     await br.evaluate("(async () => { document.getElementById('view-month').click(); await new Promise(r => setTimeout(r, 400)); })()");
     const mv = JSON.parse(await br.evaluate(MQ));
@@ -375,6 +377,38 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       excelBtn[v] = await br.evaluate("!!document.getElementById('export-excel')");
     }
     check('Excel出力のボタン: ゆめすみか展示場にはあり、吉村一建設の会議室・社用車には無い', excelBtn.yumesumika === true && excelBtn.yoshimura === false && excelBtn.cars === false, JSON.stringify(excelBtn));
+    // 会議室予約のカレンダー(2026-12-04・ユーザー指示): 月間表示は簡易表示(1日3件まで・「+N件」)。スマホ幅は下の一覧
+    await br.open(sb.base + '/rooms.html', 1280);
+    await sleep(600);
+    await br.evaluate("(() => { const r0 = vSiteRooms(state.site)[0].id; state.bookings = [1, 2, 3, 4, 5].map(i => ({ id: 'rc' + i, room: r0, date: '2026-12-15', start: '0' + (7 + i) + ':00', end: '0' + (7 + i) + ':30', title: 'お客様打ち合わせテスト予約' + i, owner: '試験 太郎' })); state.ym = { y: 2026, m: 11 }; state.room = '__all'; state.week = null; state.day = null; renderCalendar(); })()"); // 12月15日に5件(サンプル期間より後。実予約の扱い)
+    const rcPc = JSON.parse(await br.evaluate("(() => { const cells = [...document.querySelectorAll('#calendar-card .hv-cell[data-date]')]; const counts = cells.map(c => c.querySelectorAll('.rc-ev').length); const p = document.querySelector('.rc-daypanel'); return JSON.stringify({ max: Math.max(...counts), more: document.querySelectorAll('.rc-more').length, any: counts.some(n => n > 0), panel: p ? getComputedStyle(p).display : null, full: document.querySelectorAll('#calendar-card .hv-cell [style*=\"flex-direction:column;background\"]').length }); })()"));
+    check('会議室予約(1280px): 月間表示は1日に最大3件の簡易表示。超えた分は「+N件」。下の一覧はPCでは出ない', rcPc.any && rcPc.max <= 3 && rcPc.more > 0 && rcPc.panel === 'none' && rcPc.full === 0, JSON.stringify(rcPc));
+    const rcW1 = JSON.parse(await br.evaluate("(() => { const cell = document.querySelector('#calendar-card .hv-cell[data-date=\"2026-12-15\"]'); const w = [...cell.parentElement.querySelectorAll('.hv-cell')].map(e => e.getBoundingClientRect().width); const h = [...document.querySelectorAll('#calendar-card > div:nth-of-type(3) > span')].map(e => e.getBoundingClientRect().width); return JSON.stringify({ w, spread: Math.max(...w) - Math.min(...w) }); })()"));
+    check('会議室予約(1280px): 件名が長い予約があっても、1週の7日の列の幅は同じ(1日の列が広がらない)', rcW1.spread < 2, JSON.stringify(rcW1));
+    await br.open(sb.base + '/rooms.html', 390);
+    await sleep(600);
+    await br.evaluate("(() => { const r0 = vSiteRooms(state.site)[0].id; state.bookings = [1, 2, 3, 4, 5].map(i => ({ id: 'rc' + i, room: r0, date: '2026-12-15', start: '0' + (7 + i) + ':00', end: '0' + (7 + i) + ':30', title: 'お客様打ち合わせテスト予約' + i, owner: '試験 太郎' })); state.ym = { y: 2026, m: 11 }; state.room = '__all'; state.week = null; state.day = null; state.panelDay = null; renderCalendar(); })()");
+    const rcSp = JSON.parse(await br.evaluate("(async () => { const p = () => document.querySelector('.rc-daypanel'); const head0 = document.querySelector('.rc-phead').textContent; const shown = getComputedStyle(p()).display === 'flex'; const cell = document.querySelector('#calendar-card .hv-cell[data-date=\"2026-12-15\"]'); cell.click(); await new Promise(r => setTimeout(r, 200)); const head1 = document.querySelector('.rc-phead').textContent; const sel = !!document.querySelector('.hv-cell.rc-sel[data-date=\"2026-12-15\"]'); const noModal = !state.day; document.querySelector('.rc-popen').click(); await new Promise(r => setTimeout(r, 200)); const opened = !!state.day && state.day.d === 15; return JSON.stringify({ shown, head0, head1, sel, noModal, opened, titleHidden: getComputedStyle(document.querySelector('.rc-time') || document.body).display }); })()"));
+    check('会議室予約(390px): 下に「選んだ日の予約」が出る。日をタップすると一覧がその日に変わり(日別の画面は開かない)、ボタンで日別の画面が開く', rcSp.shown && rcSp.head1.includes('15日') && rcSp.head0 !== rcSp.head1 && rcSp.sel && rcSp.noModal && rcSp.opened, JSON.stringify(rcSp));
+    check('会議室予約(390px): 横にはみ出さない(月間表示)', await br.evaluate(noOverflow));
+    check('会議室予約(390px): Excel出力のボタンは出ない(PCでは出る)', await br.evaluate("(() => { const b = document.getElementById('export-excel'); return !!b && getComputedStyle(b).display === 'none'; })()"));
+    check('会議室予約(390px): 「＋ 新規予約」と「主催」「参加」の表示は出ない', await br.evaluate("(() => { const nb = document.getElementById('new-booking'); const lg = [...document.querySelectorAll('.rc-legend')]; return !!nb && getComputedStyle(nb).display === 'none' && lg.length === 2 && lg.every(e => getComputedStyle(e).display === 'none'); })()"));
+    const rcW2 = JSON.parse(await br.evaluate("(() => { const cell = document.querySelector('#calendar-card .hv-cell[data-date=\"2026-12-15\"]'); const w = [...cell.parentElement.querySelectorAll('.hv-cell')].map(e => e.getBoundingClientRect().width); const h = [...document.querySelectorAll('#calendar-card > div:nth-of-type(3) > span')].map(e => e.getBoundingClientRect().width); return JSON.stringify({ w, spread: Math.max(...w) - Math.min(...w) }); })()"));
+    check('会議室予約(390px): 件名が長い予約があっても、1週の7日の列の幅は同じ', rcW2.spread < 2, JSON.stringify(rcW2));
+    await br.open(sb.base + '/rooms.html?view=yoshimura', 1280);
+    await sleep(600);
+    check('会議室予約(1280px): 「＋ 新規予約」と「主催」「参加」はPCでは出る。吉村一建設の画面の項目名は「区分け」ではなく「拠点」', await br.evaluate("(() => { const nb = document.getElementById('new-booking'); const tabs = document.getElementById('site-tabs') || document.body; return !!nb && getComputedStyle(nb).display !== 'none' && document.querySelectorAll('.rc-legend').length === 2 && !document.body.textContent.includes('区分け') && document.body.textContent.includes('拠点'); })()"));
+    // マイリンク(2026-12-17): 業務システムリンクの枠に「＋ マイリンクを追加」。追加すると、共通のリンクと同じ並びに、小さな○印つきで出る
+    for (const w of [1280, 390]) {
+      await br.open(sb.base + '/index.html', w);
+      await sleep(900);
+      const before = JSON.parse(await br.evaluate("(() => { const g = document.getElementById('quick-links'); const a = document.getElementById('my-add'); return JSON.stringify({ add: !!a, addVisible: !!a && a.getBoundingClientRect().width > 0, marks: g.querySelectorAll('.my-mark').length }); })()"));
+      check('マイリンク(' + w + 'px): 業務システムリンクの枠に「マイリンクを追加」が出る', before.add && before.addVisible, JSON.stringify(before));
+      const after = JSON.parse(await br.evaluate("(async () => { document.getElementById('my-add').click(); await new Promise(r => setTimeout(r, 200)); document.getElementById('ml-label').value = '画面から追加' + innerWidth; document.getElementById('ml-url').value = 'https://example.com/ui' + innerWidth; document.getElementById('ml-save').click(); await new Promise(r => setTimeout(r, 800)); const g = document.getElementById('quick-links'); const tile = [...g.querySelectorAll('[data-tile-id]')].find(t => t.textContent.includes('画面から追加')); const mark = tile && tile.querySelector('.my-mark'); const edit = tile && tile.querySelector('.my-edit'); const legend = document.getElementById('my-legend'); const m = mark && mark.getBoundingClientRect(), t = tile && tile.getBoundingClientRect(); return JSON.stringify({ tile: !!tile, neg: !!tile && Number(tile.dataset.tileId) < 0, mark: !!mark, markInside: !!m && m.right <= t.right && m.top >= t.top, edit: !!edit, legend: legend && getComputedStyle(legend).display !== 'none', modalClosed: !document.getElementById('mylink-overlay'), overflow: document.documentElement.scrollWidth > innerWidth }); })()"));
+      check('マイリンク(' + w + 'px): 追加すると、○印つきのタイルが出て、凡例(○ = 自分用)も出る。横にはみ出さない', after.tile && after.neg && after.mark && after.markInside && after.edit && after.legend && after.modalClosed && !after.overflow, JSON.stringify(after));
+      const edited = JSON.parse(await br.evaluate("(async () => { const tile = [...document.querySelectorAll('#quick-links [data-tile-id]')].find(t => t.textContent.includes('画面から追加')); tile.querySelector('.my-edit').click(); await new Promise(r => setTimeout(r, 200)); const opened = !!document.getElementById('ml-del'); document.getElementById('ml-label').value = '編集後' + innerWidth; document.getElementById('ml-save').click(); await new Promise(r => setTimeout(r, 800)); const renamed = [...document.querySelectorAll('#quick-links [data-tile-id]')].some(t => t.textContent.includes('編集後')); const bad = (() => { return true; })(); window.confirm = () => true; const t2 = [...document.querySelectorAll('#quick-links [data-tile-id]')].find(t => t.textContent.includes('編集後')); t2.querySelector('.my-edit').click(); await new Promise(r => setTimeout(r, 200)); document.getElementById('ml-del').click(); await new Promise(r => setTimeout(r, 800)); const gone = ![...document.querySelectorAll('#quick-links [data-tile-id]')].some(t => t.textContent.includes('編集後')); return JSON.stringify({ opened, renamed, gone, url: location.pathname }); })()"));
+      check('マイリンク(' + w + 'px): ✎で編集でき、削除もできる(編集ボタンを押してもリンク先へ移動しない)', edited.opened && edited.renamed && edited.gone && edited.url.endsWith('/index.html'), JSON.stringify(edited));
+    }
     // ---- jinjerキーがある環境(ダミー)では、出勤状況のページとボタンが出る ----
     const sbk = await startSandbox({ JINJER_API_KEY: 'dummy', JINJER_SECRET_KEY: 'dummy' });
     try {
@@ -435,6 +469,30 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       await sleep(600);
       check('権限なし: 管理画面を直接開いても、案内文だけが出る(タブは出ない)', await br.evaluate("document.getElementById('tab-row').style.display === 'none' && /Portal\\.NewsEditor/.test(document.body.textContent)"));
     } finally { await sb0.stop(); }
+
+    // ---- 公休希望の申請(2026-11-18。#230): メンバーのカレンダー(スマホ幅)と管理者画面 ----
+    {
+      const me = (await api('GET', '/api/me')).email;
+      await api('PUT', '/api/admin/holiday/targets', { members: [{ employee_id: '9001', email: me, name: '佐藤 美咲', dept: '不動産部' }, { employee_id: '9002', email: 'dev2@yumesumika.com', name: '開発 太郎', dept: 'ゆめすみか' }] });
+      await api('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 2, deadline: '' });
+      await br.open(sb.base + '/holiday-request.html', 390);
+      await sleep(800);
+      const cnt = "document.querySelectorAll('#hr-grid button').length";
+      check('公休申請(390px): 2027年1月のカレンダー(31日分)・休み日数2日が出る・横にはみ出さない', await br.evaluate(cnt + ' === 31 && document.getElementById("hr-title").textContent === "2027年1月" && document.getElementById("hr-body").textContent.includes("2日")') && await br.evaluate(noOverflow));
+      await br.evaluate("document.querySelector('#hr-grid [data-date=\"2027-01-05\"]').click()");
+      await br.evaluate("document.querySelector('#hr-grid [data-date=\"2027-01-06\"]').click()");
+      check('公休申請: 2日選ぶと、ほかの日は押せなくなる(休み日数まで)', await br.evaluate("document.querySelector('#hr-grid [data-date=\"2027-01-07\"]').disabled === true && document.querySelectorAll('#hr-grid [aria-pressed=true]').length === 2"));
+      await br.evaluate("document.querySelector('#hr-grid [data-date=\"2027-01-06\"]').click()");
+      await br.evaluate("document.getElementById('hr-save').click()");
+      await sleep(700);
+      check('公休申請: 保存すると1日だけ申請され、保存済みになる(APIにも反映)', await br.evaluate("document.getElementById('hr-msg').textContent.includes('保存しました')") && (await api('GET', '/api/admin/holiday/overview?month=2027-01')).members.find(p => p.employee_id === '9001').dates.join() === '2027-01-05');
+      await br.open(sb.base + '/holiday-admin.html', 1280);
+      await sleep(900);
+      check('公休管理(管理者): 対象者・月ごとの設定・申請の一覧が出る(未入力の人が分かる)', await br.evaluate("(() => { const t = document.body.textContent; return t.includes('登録済み: 2人') && t.includes('2027年12月') && t.includes('未入力') && t.includes('佐藤 美咲') && !!document.getElementById('ha-csv'); })()"));
+      await br.open(sb.base + '/holiday-admin.html', 390);
+      await sleep(900);
+      check('公休管理(390px): 横にはみ出さない', await br.evaluate(noOverflow));
+    }
   } finally {
     await br.close();
     await sb.stop();

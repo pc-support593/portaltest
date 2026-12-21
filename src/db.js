@@ -237,6 +237,29 @@ function migrate(db) {
       run_at      TEXT NOT NULL DEFAULT '',
       ok_date     TEXT NOT NULL DEFAULT ''
     );
+    -- 公休希望の申請(2026-11-18・ユーザー依頼 #230。src/holiday.js)。キー=MS365の従業員ID(employeeId。jinjerの社員番号と同じ値)
+    -- 対象者(不動産部・ゆめすみか。kotaniは対象外)。管理者がMS365グループから取り込んで丸ごと入れ替える
+    CREATE TABLE IF NOT EXISTS holiday_targets (
+      employee_id TEXT PRIMARY KEY,           -- MS365の従業員ID(=jinjerの社員番号)
+      email       TEXT NOT NULL UNIQUE,       -- 社用メールアドレス(小文字)。ログイン中の人との照合用
+      name        TEXT NOT NULL DEFAULT '',   -- 氏名(姓 名)。表示・CSV用
+      dept        TEXT NOT NULL DEFAULT '',   -- 所属(不動産部/ゆめすみか等)。並び順用
+      synced_at   TEXT NOT NULL               -- 取り込み日時(ISO 8601, UTC)
+    );
+    -- 月ごとの休み日数と締め切り(管理者が登録。2027-01以降)
+    CREATE TABLE IF NOT EXISTS holiday_quota (
+      month    TEXT PRIMARY KEY,              -- YYYY-MM(暦の月)
+      days     INTEGER NOT NULL,              -- その月の休み日数(全員共通)
+      deadline TEXT NOT NULL DEFAULT ''       -- 締め切り日 YYYY-MM-DD(この日まで変更可)。空=締め切りなし
+    );
+    -- 申請された休みの日(1人1日1行。承認なし)
+    CREATE TABLE IF NOT EXISTS holiday_requests (
+      employee_id TEXT NOT NULL,
+      date        TEXT NOT NULL,              -- ISO 8601 (YYYY-MM-DD)
+      updated_at  TEXT NOT NULL,              -- 最終更新日時(ISO 8601, UTC)
+      PRIMARY KEY (employee_id, date)
+    );
+    CREATE INDEX IF NOT EXISTS idx_holiday_requests_date ON holiday_requests(date);
     -- jinjer取込の実行状況(1行のみ id=1)
     CREATE TABLE IF NOT EXISTS day_offs_sync (
       id          INTEGER PRIMARY KEY CHECK (id = 1),

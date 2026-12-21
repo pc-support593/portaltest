@@ -768,6 +768,9 @@ app.put('/api/admin/meeting-kinds', (req, res) => {
 // 班の臨時交代の管理API。/api/admin/:kind という1セグメントの汎用CRUDルートと
 // パスの形が重なってしまうため(例: GET/POST /api/admin/shift-swaps, DELETE /api/admin/shift-swaps/:id)、
 // 汎用ルートより前に登録して先にマッチさせる(でなければ kind='shift-swaps' が KINDS になく 404 になる)
+// 注意: 汎用の /api/admin/:kind より前に登録する(後だと /api/admin/holiday/... が汎用ルートに吸われる)
+// ---- 公休希望の申請(2026-11-18。src/holiday.js)。メンバーは自分の分だけ、一覧・CSVは管理者だけ ----
+require('./src/holiday').register(app, db, { me, requireAdmin, jstNow, httpError });
 
 app.get('/api/admin/shift-swaps', (req, res) => {
   if (!requireAdmin(req, res)) return;

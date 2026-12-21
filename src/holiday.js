@@ -1,0 +1,220 @@
+// 公休希望の申請(シフト表)。2026-11-18・ユーザー依頼(未実行.txt #230)。
+// 不動産部・ゆめすみかのメンバーが、月ごとの決まった休み日数の範囲で、休みの日(公休)だけを自分で決めて申請する。
+// - 承認は無い。見えるのはポータル管理者だけ(メンバー同士は見えない。本人は自分の分だけ)
+// - キー=MS365(Entra ID)の従業員ID(employeeId)。jinjerの社員番号と同じ値(ユーザーが確認済み)
+// - 対象者は、管理者が管理画面のボタンでMS365グループから取り込む(サーバーはGraphを呼ばない)。kotani は対象外
+// - 締め切りは月ごとに設定できる(空=締め切りなし)。過ぎると本人は変更できない(管理者の確認は引き続き可能)
+// - 日付はISO 8601。月は暦の月(1日〜末日)。2027年1月分から
+'use strict';
+
+const START_MONTH = '2027-01';                 // この月より前は扱わない(ユーザー指示)
+const EXCLUDE_EMAILS = new Set(['kotani@yoshimuraichi.com']); // 対象外(ユーザー指示)
+const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_TARGETS = 500;
+
+function daysInMonth(month) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
+}
+
+function isRealDate(s) {
+  if (!DATE_RE.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function weekdayOf(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  return '日月火水木金土'[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+}
+
+/** 本人がその月を変更できるか。変更できないときは理由(画面に出す文)を返す。純粋な関数 */
+function lockReasonOf(quota, month, today) {
+  if (!quota) return 'この月の休み日数がまだ登録されていません';
+  if (month < today.slice(0, 7)) return 'すでに終わった月です';
+  if (quota.deadline && today > quota.deadline) return `締め切り(${quota.deadline})を過ぎています`;
+  return '';
+}
+
+/** 申請された日付の配列を検証して整える。エラーなら文言を返す */
+function normalizeDates(dates, month, maxDays) {
+  if (!Array.isArray(dates)) return { error: 'dates は配列で指定してください' };
+  const set = new Set();
+  for (const d of dates) {
+    if (typeof d !== 'string' || !isRealDate(d) || d.slice(0, 7) !== month) return { error: `日付が不正です: ${String(d).slice(0, 12)}` };
+    set.add(d);
+  }
+  if (set.size > maxDays) return { error: `休み日数(${maxDays}日)を超えています(${set.size}日)` };
+  return { dates: [...set].sort() };
+}
+
+/** CSVの1セル(カンマ・引用符・改行を含むときは囲む) */
+function csvCell(v) {
+  const s = String(v == null ? '' : v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** jinjer登録用CSVを作る(Portal/manual/template/CSV登録用テンプレート.csv と同じ並び)。
+    1行目: 「YYYY年,M月,1,2,…,末日」、2行目: 「氏名,従業員ID,曜日…」、以降は1人1行(休みの日は「所」、それ以外は空欄)。純粋な関数 */
+function buildCsv(month, members) {
+  const n = daysInMonth(month);
+  const [y, m] = month.split('-').map(Number);
+  const days = Array.from({ length: n }, (_, i) => i + 1);
+  const dateOf = d => `${month}-${String(d).padStart(2, '0')}`;
+  const lines = [
+    [`${y}年`, `${m}月`, ...days],
+    ['氏名', '従業員ID', ...days.map(d => weekdayOf(dateOf(d)))],
+    ...members.map(p => {
+      const set = new Set(p.dates);
+      return [p.name, p.employee_id, ...days.map(d => (set.has(dateOf(d)) ? '所' : ''))];
+    })
+  ];
+  return lines.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+function register(app, db, { me, requireAdmin, jstNow, httpError }) {
+  const nowIso = () => new Date().toISOString();
+  const emailOf = req => String(me(req).email || '').trim().toLowerCase();
+  const targetByEmail = email => (email ? db.prepare('SELECT employee_id, email, name, dept FROM holiday_targets WHERE email = ?').get(email) : undefined);
+  const quotaOf = month => db.prepare('SELECT month, days, deadline FROM holiday_quota WHERE month = ?').get(month);
+  const datesOf = (employeeId, month) => db.prepare('SELECT date FROM holiday_requests WHERE employee_id = ? AND date >= ? AND date <= ? ORDER BY date')
+    .all(employeeId, `${month}-01`, `${month}-31`).map(r => r.date);
+
+  function inTransaction(fn) {
+    db.exec('BEGIN');
+    try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+
+  // ---- メンバー用(自分の分だけ) ----
+  app.get('/api/holiday/me', (req, res) => {
+    me(req);
+    res.set('Cache-Control', 'no-store');
+    const today = jstNow().date;
+    const t = targetByEmail(emailOf(req));
+    if (!t) return res.json({ target: false });
+    const months = db.prepare('SELECT month, days, deadline FROM holiday_quota WHERE month >= ? AND month >= ? ORDER BY month')
+      .all(today.slice(0, 7), START_MONTH);
+    let month = String(req.query.month || '');
+    if (!month) month = (months[0] && months[0].month) || '';
+    if (month && !MONTH_RE.test(month)) return res.status(400).json({ error: '月の形式が不正です' });
+    if (!month) return res.json({ target: true, name: t.name, month: '', months, today });
+    const quota = quotaOf(month);
+    const lock = lockReasonOf(quota, month, today);
+    res.json({
+      target: true, name: t.name, month, months, today,
+      days: quota ? quota.days : null, deadline: quota ? quota.deadline : '',
+      locked: !!lock, lockReason: lock, dates: datesOf(t.employee_id, month)
+    });
+  });
+
+  app.put('/api/holiday/me', (req, res) => {
+    me(req);
+    const t = targetByEmail(emailOf(req));
+    if (!t) throw httpError(403, '公休希望の申請の対象ではありません');
+    const month = String((req.body && req.body.month) || '');
+    if (!MONTH_RE.test(month) || month < START_MONTH) return res.status(400).json({ error: '月が不正です' });
+    const quota = quotaOf(month);
+    const lock = lockReasonOf(quota, month, jstNow().date);
+    if (lock) throw httpError(409, `変更できません: ${lock}`);
+    const r = normalizeDates(req.body && req.body.dates, month, quota.days);
+    if (r.error) return res.status(400).json({ error: r.error });
+    inTransaction(() => {
+      db.prepare('DELETE FROM holiday_requests WHERE employee_id = ? AND date >= ? AND date <= ?').run(t.employee_id, `${month}-01`, `${month}-31`);
+      const ins = db.prepare('INSERT INTO holiday_requests (employee_id, date, updated_at) VALUES (?, ?, ?)');
+      const at = nowIso();
+      r.dates.forEach(d => ins.run(t.employee_id, d, at));
+    });
+    res.json({ ok: true, dates: r.dates });
+  });
+
+  // ---- 管理者用 ----
+  app.get('/api/admin/holiday/quota', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    res.json({ startMonth: START_MONTH, rows: db.prepare('SELECT month, days, deadline FROM holiday_quota ORDER BY month').all() });
+  });
+
+  app.put('/api/admin/holiday/quota', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const month = String((req.body && req.body.month) || '');
+    if (!MONTH_RE.test(month) || month < START_MONTH) return res.status(400).json({ error: `月は ${START_MONTH} 以降の YYYY-MM で指定してください` });
+    const rawDays = req.body && req.body.days; // null・空文字・真偽値・配列は Number() で 0/1 になってしまうため、型と形式を先に確認する(レビュー指摘)
+    const days = (typeof rawDays === 'number' || (typeof rawDays === 'string' && /^[0-9]+$/.test(rawDays))) ? Number(rawDays) : NaN;
+    if (!Number.isInteger(days) || days < 0 || days > daysInMonth(month)) return res.status(400).json({ error: `休み日数は0〜${daysInMonth(month)}の整数で指定してください` });
+    const deadline = String((req.body && req.body.deadline) || '').trim();
+    if (deadline && !isRealDate(deadline)) return res.status(400).json({ error: '締め切りは YYYY-MM-DD で指定してください(空=締め切りなし)' });
+    db.prepare(
+      `INSERT INTO holiday_quota (month, days, deadline) VALUES (?, ?, ?)
+       ON CONFLICT(month) DO UPDATE SET days = excluded.days, deadline = excluded.deadline`
+    ).run(month, days, deadline);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/holiday/overview', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const month = String(req.query.month || '');
+    if (!MONTH_RE.test(month)) return res.status(400).json({ error: '月の形式が不正です' });
+    const quota = quotaOf(month);
+    const targets = db.prepare('SELECT employee_id, email, name, dept FROM holiday_targets ORDER BY dept, name').all();
+    const byEmp = new Map(targets.map(t => [t.employee_id, []]));
+    db.prepare('SELECT employee_id, date FROM holiday_requests WHERE date >= ? AND date <= ? ORDER BY date').all(`${month}-01`, `${month}-31`)
+      .forEach(r => { if (byEmp.has(r.employee_id)) byEmp.get(r.employee_id).push(r.date); });
+    res.json({
+      month, days: quota ? quota.days : null, deadline: quota ? quota.deadline : '', today: jstNow().date,
+      members: targets.map(t => ({ ...t, dates: byEmp.get(t.employee_id) }))
+    });
+  });
+
+  app.get('/api/admin/holiday/export', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const month = String(req.query.month || '');
+    if (!MONTH_RE.test(month)) return res.status(400).json({ error: '月の形式が不正です' });
+    const targets = db.prepare('SELECT employee_id, name FROM holiday_targets ORDER BY dept, name').all();
+    const byEmp = new Map(targets.map(t => [t.employee_id, []]));
+    db.prepare('SELECT employee_id, date FROM holiday_requests WHERE date >= ? AND date <= ? ORDER BY date').all(`${month}-01`, `${month}-31`)
+      .forEach(r => { if (byEmp.has(r.employee_id)) byEmp.get(r.employee_id).push(r.date); });
+    const csv = buildCsv(month, targets.map(t => ({ ...t, dates: byEmp.get(t.employee_id) })));
+    res.json({ filename: `公休希望_${month}.csv`, csv });
+  });
+
+  /** 対象者の入れ替え。管理画面がMS365グループから集めた一覧({employee_id, email, name, dept})を受け取る。
+      従業員IDの重複・空、メールの重複は丸ごと断る(キーが壊れるため)。除外メール(kotani)は黙って外す */
+  app.put('/api/admin/holiday/targets', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const list = req.body && req.body.members;
+    if (!Array.isArray(list) || !list.length) return res.status(400).json({ error: 'members が空です' });
+    if (list.length > MAX_TARGETS) return res.status(400).json({ error: `対象者が多すぎます(${MAX_TARGETS}人まで)` });
+    const rows = [], ids = new Set(), mails = new Set();
+    let excluded = 0;
+    for (const m of list) {
+      const email = String((m && m.email) || '').trim().toLowerCase();
+      const id = String((m && m.employee_id) || '').trim();
+      if (!email || !email.includes('@')) return res.status(400).json({ error: 'メールアドレスが空の人がいます' });
+      if (EXCLUDE_EMAILS.has(email)) { excluded++; continue; }
+      if (!id || id.length > 32) return res.status(400).json({ error: `従業員IDが空・不正な人がいます(${email})` });
+      if (ids.has(id)) return res.status(400).json({ error: `従業員IDが重複しています(${id})` });
+      if (mails.has(email)) return res.status(400).json({ error: `メールアドレスが重複しています(${email})` });
+      ids.add(id); mails.add(email);
+      rows.push({ id, email, name: String((m && m.name) || '').trim().slice(0, 60), dept: String((m && m.dept) || '').trim().slice(0, 60) });
+    }
+    if (!rows.length) return res.status(400).json({ error: '対象者がいません' });
+    inTransaction(() => {
+      db.prepare('DELETE FROM holiday_targets').run();
+      const ins = db.prepare('INSERT INTO holiday_targets (employee_id, email, name, dept, synced_at) VALUES (?, ?, ?, ?, ?)');
+      const at = nowIso();
+      rows.forEach(r => ins.run(r.id, r.email, r.name, r.dept, at));
+    });
+    res.json({ ok: true, count: rows.length, excluded });
+  });
+
+  app.get('/api/admin/holiday/targets', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    res.json({ rows: db.prepare('SELECT employee_id, email, name, dept, synced_at FROM holiday_targets ORDER BY dept, name').all() });
+  });
+}
+
+module.exports = { register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };

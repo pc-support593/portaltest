@@ -106,6 +106,28 @@ const files = {
   await json('PUT', '/api/layout', { left: ['news', 'schedule', 'links'], right: ['today', 'policies', 'tasks', 'tools'] });
   await json('PUT', `/api/admin/tools/${tool}`, { char: 'F', label: 'Forms', description: 'アンケート', url: 'https://forms.office.com/' });
   check('便利なツール: 説明を更新できる', ((await json('GET', '/api/content')).data.tools.find(t => t.id === tool) || {}).description === 'アンケート');
+  // マイリンク(2026-12-17): 本人用のリンク。http(s)のみ・20件まで・名称必須。並びはマイリンクのIDを負の数で混ぜて保存できる
+  const ml1 = await json('POST', '/api/my-links', { label: 'テスト用リンク', url: 'https://example.com/a' });
+  check('マイリンク: 追加できる(頭文字は名称の1文字目)', ml1.status === 201 && ml1.data.char === 'テ' && ml1.data.id > 0, JSON.stringify(ml1.data));
+  check('マイリンク: javascript: や http(s)以外・相対URL・空の名称は断る', (await json('POST', '/api/my-links', { label: 'x', url: 'javascript:alert(1)' })).status === 400 && (await json('POST', '/api/my-links', { label: 'x', url: 'java\tscript:alert(1)' })).status === 400 && (await json('POST', '/api/my-links', { label: 'x', url: 'rooms.html' })).status === 400 && (await json('POST', '/api/my-links', { label: '  ', url: 'https://example.com' })).status === 400);
+  check('マイリンク: 一覧に出る・名称は30字までに切る', (await json('GET', '/api/my-links')).data.links.some(l => l.id === ml1.data.id) && (await json('POST', '/api/my-links', { label: 'あ'.repeat(40), url: 'https://example.com/long' })).data.label.length === 30);
+  const mlUp = await json('PUT', '/api/my-links/' + ml1.data.id, { label: '変更後', url: 'https://example.com/b', char: '変' });
+  check('マイリンク: 変更できる', mlUp.status === 200 && (await json('GET', '/api/my-links')).data.links.find(l => l.id === ml1.data.id).label === '変更後');
+  check('マイリンク: 共通のリンクの並びに、マイリンク(負の数)を混ぜて保存できる', (await json('PUT', '/api/tile-order', { kind: 'links', ids: [-ml1.data.id] })).status === 200 && (await json('GET', '/api/tile-order?kind=links')).data.ids.join() === String(-ml1.data.id));
+  // 実在する他人の行で確かめる(存在しないIDの404では、本人のメールで絞っていなくても通ってしまう)
+  const mlDb = new DatabaseSync(path.join(sb.dir, 'data', 'portal.db'));
+  const otherId = Number(mlDb.prepare("INSERT INTO user_links (email, label, url, char) VALUES ('other.person@example.com', '他人のリンク', 'https://example.com/other', '他')").run().lastInsertRowid);
+  check('マイリンク: 実在する他人の行は変更・削除できず(404)、一覧にも出ない', (await json('PUT', '/api/my-links/' + otherId, { label: 'x', url: 'https://example.com' })).status === 404 && (await json('DELETE', '/api/my-links/' + otherId)).status === 404 && !(await json('GET', '/api/my-links')).data.links.some(l => l.id === otherId) && mlDb.prepare('SELECT label FROM user_links WHERE id = ?').get(otherId).label === '他人のリンク');
+  mlDb.prepare('DELETE FROM user_links WHERE id = ?').run(otherId);
+  check('マイリンク: 削除できる', (await json('DELETE', '/api/my-links/' + ml1.data.id)).status === 200 && !(await json('GET', '/api/my-links')).data.links.some(l => l.id === ml1.data.id));
+  let mlFull = null;
+  for (let i = 0; i < 25; i++) { const r = await json('POST', '/api/my-links', { label: 'L' + i, url: 'https://example.com/' + i }); if (r.status !== 201) { mlFull = r; break; } }
+  check('マイリンク: 20件を超えると断る', !!mlFull && mlFull.status === 400 && (await json('GET', '/api/my-links')).data.links.length === 20, JSON.stringify(mlFull && mlFull.data));
+  for (const l of (await json('GET', '/api/my-links')).data.links) await json('DELETE', '/api/my-links/' + l.id);
+  const mlPar = await Promise.all(Array.from({ length: 25 }, (_, n) => json('POST', '/api/my-links', { label: 'P' + n, url: 'https://example.com/p' + n })));
+  check('マイリンク: 同時に25件追加しても20件で止まる', mlPar.filter(r => r.status === 201).length === 20 && (await json('GET', '/api/my-links')).data.links.length === 20);
+  check('マイリンク: 持ち主のメールは小文字で保存される', mlDb.prepare('SELECT COUNT(*) AS n FROM user_links WHERE email = ?').get(myEmail.toLowerCase()).n === 20);
+  for (const l of (await json('GET', '/api/my-links')).data.links) await json('DELETE', '/api/my-links/' + l.id);
   check('便利なツール: 個人の並びを保存できる', (await json('PUT', '/api/tile-order', { kind: 'tools', ids: [tool] })).status === 200 && (await json('GET', '/api/tile-order?kind=tools')).data.ids.join() === String(tool));
   check('便利なツール: 削除できる', (await json('DELETE', `/api/admin/tools/${tool}`)).status === 200 && !(await json('GET', '/api/content')).data.tools.some(t => t.id === tool));
 
@@ -299,6 +321,36 @@ const files = {
   const del2 = await json('DELETE', `/api/admin/news/${news}`);
   const left = (await json('GET', '/api/content')).data.news.find(n => n.id === news);
   check('お知らせ削除で添付ファイルも消える', del2.status === 200 && !left && fs.readdirSync(UPLOADS).length === before - 1 - 2, `uploads=${fs.readdirSync(UPLOADS).length}`);
+
+  // ---- 公休希望の申請(2026-11-18。src/holiday.js。#230) ----
+  const hl_H = require(path.join(__dirname, '..', 'src', 'holiday.js'));
+  check('公休: 終わった月・締め切り超過・日数未登録は変更不可。締め切り当日までは変更可', hl_H.lockReasonOf(null, '2027-01', '2026-11-18') !== '' && hl_H.lockReasonOf({ days: 3, deadline: '' }, '2026-10', '2026-11-18') !== '' && hl_H.lockReasonOf({ days: 3, deadline: '2026-11-17' }, '2027-01', '2026-11-18') !== '' && hl_H.lockReasonOf({ days: 3, deadline: '2026-11-18' }, '2027-01', '2026-11-18') === '' && hl_H.lockReasonOf({ days: 3, deadline: '' }, '2027-01', '2026-11-18') === '');
+  check('公休: 日付の検証(別の月・存在しない日・日数超過はエラー、重複は整える)', hl_H.normalizeDates(['2027-01-05', '2027-02-01'], '2027-01', 3).error && hl_H.normalizeDates(['2027-01-32'], '2027-01', 3).error && hl_H.normalizeDates(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'], '2027-01', 3).error && hl_H.normalizeDates(['2027-01-05', '2027-01-05', '2027-01-03'], '2027-01', 3).dates.join() === '2027-01-03,2027-01-05');
+  const hl_csvT = hl_H.buildCsv('2027-02', [{ name: '佐藤 美咲', employee_id: '9001', dates: ['2027-02-03', '2027-02-28'] }, { name: 'A,B', employee_id: '9002', dates: [] }]).split('\r\n');
+  const hl_row1 = '佐藤 美咲,9001,' + Array.from({ length: 28 }, (_, i) => (i + 1 === 3 || i + 1 === 28 ? '所' : '')).join(',');
+  check('公休: CSVの並び(1行目=年月と日付、2行目=氏名・従業員ID・曜日、休みは所、それ以外は空欄)', hl_csvT[0].startsWith('2027年,2月,1,2,3') && hl_csvT[0].endsWith(',28') && hl_csvT[1].startsWith('氏名,従業員ID,月,火,水') && hl_csvT[2] === hl_row1 && hl_csvT[3].startsWith('"A,B",9002,,'), JSON.stringify(hl_csvT.slice(0, 3)).slice(0, 200));
+
+  check('公休: 対象者の登録前は対象外(target=false)・申請は403', (await json('GET', '/api/holiday/me')).data.target === false && (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: [] })).status === 403);
+  check('公休: 対象者の登録は、従業員IDの重複・空、メールの空、空の一覧を断る', (await json('PUT', '/api/admin/holiday/targets', { members: [{ employee_id: '1', email: 'a@x.com' }, { employee_id: '1', email: 'b@x.com' }] })).status === 400 && (await json('PUT', '/api/admin/holiday/targets', { members: [{ employee_id: '', email: 'a@x.com' }] })).status === 400 && (await json('PUT', '/api/admin/holiday/targets', { members: [{ employee_id: '1', email: '' }] })).status === 400 && (await json('PUT', '/api/admin/holiday/targets', { members: [] })).status === 400);
+  const hl_me0 = (await json('GET', '/api/me')).data.email;
+  const hl_putT = await json('PUT', '/api/admin/holiday/targets', { members: [{ employee_id: '9001', email: hl_me0, name: '佐藤 美咲', dept: '不動産部' }, { employee_id: '9002', email: 'dev2@yumesumika.com', name: '開発 太郎', dept: 'ゆめすみか' }, { employee_id: '9003', email: 'Kotani@yoshimuraichi.com', name: '小谷 例外', dept: '不動産部' }] });
+  check('公休: 対象者を登録(kotaniは大文字小文字を問わず対象外)', hl_putT.status === 200 && hl_putT.data.count === 2 && hl_putT.data.excluded === 1, JSON.stringify(hl_putT.data));
+  check('公休: 休み日数の登録は2027-01以降・日数は月の日数まで・締め切りは日付', (await json('PUT', '/api/admin/holiday/quota', { month: '2026-12', days: 3 })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 32 })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '2026-13-01' })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: 'abc', days: 3 })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 'x' })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: null })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: '' })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: true })).status === 400 && (await json('PUT', '/api/admin/holiday/quota', { month: '2027-04', days: '5' })).status === 200 && (await json('GET', '/api/admin/holiday/quota')).data.rows.some(r => r.month === '2027-04' && r.days === 5));
+  check('公休: 休み日数の登録。日数が未登録の月は変更不可(409)', (await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '' })).status === 200 && (await json('PUT', '/api/holiday/me', { month: '2027-02', dates: [] })).status === 409);
+  const hl_m1 = (await json('GET', '/api/holiday/me?month=2027-01')).data;
+  check('公休: 本人の画面データ(対象・日数3・変更可・申請なし・月の一覧)', hl_m1.target === true && hl_m1.days === 3 && hl_m1.locked === false && hl_m1.dates.length === 0 && hl_m1.months.some(x => x.month === '2027-01'), JSON.stringify(hl_m1));
+  check('公休: 日数を超える・別の月の日付・配列でない指定は400', (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'] })).status === 400 && (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-02-01'] })).status === 400 && (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: 'x' })).status === 400);
+  check('公休: 申請を保存・再取得できる。保存し直すと置き換わる', (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-07', '2027-01-05', '2027-01-06'] })).status === 200 && (await json('GET', '/api/holiday/me?month=2027-01')).data.dates.join() === '2027-01-05,2027-01-06,2027-01-07' && (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-20'] })).status === 200 && (await json('GET', '/api/holiday/me?month=2027-01')).data.dates.join() === '2027-01-20');
+  const hl_ov = (await json('GET', '/api/admin/holiday/overview?month=2027-01')).data;
+  check('公休: 管理者の一覧(対象2人・本人の申請・日数)', hl_ov.members.length === 2 && hl_ov.days === 3 && hl_ov.members.find(p => p.employee_id === '9001').dates.join() === '2027-01-20' && hl_ov.members.find(p => p.employee_id === '9002').dates.length === 0, JSON.stringify(hl_ov).slice(0, 200));
+  const hl_ex = (await json('GET', '/api/admin/holiday/export?month=2027-01')).data;
+  check('公休: CSV出力(ファイル名・従業員ID・所)', hl_ex.filename === '公休希望_2027-01.csv' && hl_ex.csv.includes('9001,') && hl_ex.csv.split('\r\n')[0].startsWith('2027年,1月,1,2') && (hl_ex.csv.match(/所/g) || []).length === 1, hl_ex.csv.slice(0, 120));
+  await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '2026-01-01' });
+  check('公休: 締め切りを過ぎると本人は変更できない(409)・画面データも変更不可。管理者の一覧は見られる', (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-21'] })).status === 409 && (await json('GET', '/api/holiday/me?month=2027-01')).data.locked === true && (await json('GET', '/api/admin/holiday/overview?month=2027-01')).status === 200);
+  await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '' });
+  await json('PUT', '/api/admin/holiday/targets', { members: [{ employee_id: '9002', email: 'dev2@yumesumika.com', name: '開発 太郎', dept: 'ゆめすみか' }] });
+  check('公休: 対象から外れた人は対象外(target=false・申請403・一覧に出ない)', (await json('GET', '/api/holiday/me')).data.target === false && (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-21'] })).status === 403 && (await json('GET', '/api/admin/holiday/overview?month=2027-01')).data.members.length === 1);
+  check('公休: 画面(holiday-request.html・holiday-admin.html・js)が配信される', (await fetch(B + '/holiday-request.html')).status === 200 && (await fetch(B + '/holiday-admin.html')).status === 200 && (await fetch(B + '/js/holidayRequest.js')).status === 200 && (await fetch(B + '/js/holidayAdmin.js')).status === 200);
 
   } finally { await sb.stop(); }
 

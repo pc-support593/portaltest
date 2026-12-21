@@ -23,7 +23,7 @@ Graph連携なしで、本人のMS365アカウントでのサインインと画�
    ```
    その後、**既に動いているサーバーを止めてから**起動する(起動中のターミナルで Ctrl+C、または新しく `npm start` して「EADDRINUSE」エラーが出たら別のウィンドウで動いている):
    ```powershell
-   cd Desktop\claude\Portal
+   cd <作業フォルダ>\Portal   # 例: C:\work\claude\Portal
    npm start
    # 起動ログに「認証: entra」と出ることを確認(「認証: dev」と出たら `AUTH_MODE=dev` が設定されている。entra にしたい場合は .env を直す。値が不正だと起動時にエラーで止まる)
    ```
@@ -63,6 +63,11 @@ Graph連携なしで、本人のMS365アカウントでのサインインと画�
 5. 管理画面のアクセス制御用に「アプリ ロール」を作成:
    - 表示名 / 値: `Portal.Admin`、許可されるメンバーの種類: ユーザー/グループ
    - 「エンタープライズ アプリケーション」→ ユーザーとグループ → 管理者にするユーザーへ `Portal.Admin` を割り当て
+6. **お知らせ編集担当のアプリ ロール `Portal.NewsEditor`(2026-12-14追加)**: 管理者にはせず、**お知らせの追加・変更・削除(「重要」カテゴリ・「トップの一番上に固定」の設定を含む)と、お知らせへの添付だけ**を許可するロール。ほかの管理機能(全社スケジュール・リンク・規程・便利なツール・システム案内・当番表・カレンダー取込・組織図・公休の管理など)は `Portal.Admin` のままで、`Portal.NewsEditor` では 403 になる。
+   - 作成: Entra管理センター →「アプリの登録」→ Yoshimura-Portal →「アプリ ロール」→「アプリ ロールの作成」。表示名 `Portal News Editor`(任意)/ **値 `Portal.NewsEditor`(この文字列どおり。大文字小文字も一致させる)**/ 許可されるメンバーの種類 `ユーザー/グループ` / 説明(例: お知らせの編集)/ 有効化にチェック
+   - 付与: 「エンタープライズ アプリケーション」→ Yoshimura-Portal →「ユーザーとグループ」→「ユーザーまたはグループの追加」→ 対象の個人またはグループを選び、ロールに `Portal News Editor` を選んで割り当て。**グループに付与すると、そのグループのメンバー全員が対象**(メンバーの追加・削除はグループ側で管理できる)
+   - 注意: ①**グループへのロール割り当ては、テナントのEntra IDライセンス(Entra ID P1以上。Microsoft 365 Business Premium等に含まれる)が必要な場合がある**。割り当て画面でグループが選べない場合は、個人への付与を使う ②**付与しても、対象者がいったんサインアウトして入り直す(トークンが更新される)までは反映されない**(最長で約1時間) ③両方のロールを持つ人は `Portal.Admin` の権限になる ④画面の動作: `Portal.NewsEditor` だけの人は、右上のメニューに「管理」が出て、管理画面にはお知らせのタブだけが表示される
+   - 台帳: [_governance/identity/app-registrations.md](../../_governance/identity/app-registrations.md) のYoshimura-Portalの行に、アプリロール `Portal.NewsEditor` を追記する
 
 > **登録したら必ず [_governance/identity/app-registrations.md](../../_governance/identity/app-registrations.md) の台帳に記録すること。**
 > クライアントシークレットは不要(SPA + 委任権限のため)。作らないこと。
