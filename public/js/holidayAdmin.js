@@ -26,6 +26,18 @@ function haMonths() { // 2027-01〜2027-12(登録済みの月があればそこ�
   return out;
 }
 
+// テスト環境の動作確認用に、グループ外から対象者へ加える人(2026-12-22・ユーザー指示)。
+// **本番環境には反映しない**(この定数を本番の holidayAdmin.js へ持ち込まないこと。本番は不動産部・ゆめすみかのグループだけ)
+const HA_TEST_EXTRA = [{ email: 'y-honda@yoshimuraichi.com', dept: 'テスト' }];
+
+/** グループ外の1人を、従業員ID付きで取得する(MS365の /users/{メール}。User.Read.All=既存の権限) */
+async function haFetchOneUser(email) {
+  const token = await Auth.getGraphToken(['User.Read.All']);
+  const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(email)}?$select=mail,employeeId,surname,givenName,displayName,accountEnabled`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error(await graphErrorMessage(res, `ユーザーの取得に失敗しました(${email})`));
+  return res.json();
+}
+
 /** MS365グループのメンバー(ユーザーのみ)を、従業員ID付きで取得する */
 async function haFetchGroupUsers(g) {
   const token = await Auth.getGraphToken(['GroupMember.Read.All']);
@@ -69,6 +81,13 @@ async function haImport() {
           if (!String(u.employeeId || '').trim()) { noId.push(name); continue; }
           byEmail.set(email, { employee_id: String(u.employeeId).trim(), email, name, dept: g.dept });
         }
+      }
+      for (const x of HA_TEST_EXTRA) { // テスト用の追加対象者(上の定数)
+        if (byEmail.has(x.email)) continue;
+        const u = await haFetchOneUser(x.email);
+        const name = fullNameOf(u.surname, u.givenName, u.displayName) || x.email;
+        if (!String(u.employeeId || '').trim()) { noId.push(name); continue; }
+        byEmail.set(x.email, { employee_id: String(u.employeeId).trim(), email: x.email, name, dept: x.dept });
       }
       if (noId.length) throw new Error(`従業員IDが未登録の人がいます(${noId.length}人): ${noId.slice(0, 5).join('、')}${noId.length > 5 ? ' ほか' : ''}`);
       members = [...byEmail.values()];
