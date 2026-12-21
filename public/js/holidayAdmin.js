@@ -4,7 +4,7 @@
 
 const haEl = id => document.getElementById(id);
 const HA_WD = ['日', '月', '火', '水', '木', '金', '土'];
-let haQuota = [], haStart = '2027-01', haTargets = [], haMonth = '';
+let haQuota = [], haStart = '2027-01', haTargets = [], haMonth = '', haB = null, haBSel = new Set();
 
 // 対象グループ: 不動産部とゆめすみか(kotaniはサーバー側で対象外にする)
 const HA_GROUPS = () => [
@@ -104,6 +104,96 @@ async function haImport() {
   } finally { btn.disabled = false; }
 }
 
+// Bグループ(不動産部・ゆめすみか以外)の名簿: 吉村一建設の部署グループ(不動産部を除く)。来夢エンジニアのグループは company='laim'
+// ※グループに入っていない人(会長・社長・専務など)は取り込まれない。必要ならグループに入れる
+const HA_B_GROUPS = () => YOSHIMURA_STAFF_GROUPS.filter(g => g.id !== 'fudosan').map(g => ({ dept: g.name, groupMail: g.groupMail, company: g.id === 'raimu' ? 'laim' : 'yoshimura' }));
+
+async function haImportB() {
+  const msg = haEl('ha-b-import-msg');
+  const btn = haEl('ha-b-import');
+  btn.disabled = true;
+  msg.style.color = '#6b7d8f';
+  msg.textContent = '取り込み中…';
+  try {
+    let members;
+    if (Auth.mode !== 'entra') {
+      members = [
+        { employee_id: '9101', email: 'b1@yoshimuraichi.com', name: '吉村 太郎', company: 'yoshimura' },
+        { employee_id: '9102', email: 'b2@yoshimuraichi.com', name: '来夢 花子', company: 'laim' }
+      ];
+    } else {
+      const byEmail = new Map(), noId = [];
+      for (const g of HA_B_GROUPS()) {
+        for (const u of await haFetchGroupUsers(g)) {
+          const email = String(u.mail || '').trim().toLowerCase();
+          if (!email || u.accountEnabled === false) continue;
+          const prev = byEmail.get(email);
+          if (prev && prev.company === 'laim') continue; // 来夢エンジニアのグループに入っている人は、来夢用に出す
+          const name = fullNameOf(u.surname, u.givenName, u.displayName) || email;
+          if (!String(u.employeeId || '').trim()) { noId.push(name); continue; }
+          byEmail.set(email, { employee_id: String(u.employeeId).trim(), email, name, company: g.company });
+        }
+      }
+      if (noId.length) throw new Error(`従業員IDが未登録の人がいます(${noId.length}人): ${[...new Set(noId)].slice(0, 5).join('、')}${noId.length > 5 ? ' ほか' : ''}`);
+      members = [...byEmail.values()];
+    }
+    const r = await api('/api/admin/holiday/b-members', { method: 'PUT', body: { members } });
+    msg.style.color = '#1f7a4d';
+    msg.textContent = `${r.count}人を登録しました${r.overlap ? `(公休希望の対象者と重なる ${r.overlap}人はAグループ側に残しました)` : ''}`;
+    await haLoadB();
+    haRenderB();
+  } catch (e) {
+    console.error(e);
+    msg.style.color = '#c05a5a';
+    msg.textContent = `取り込めませんでした(名簿は変更していません): ${e.message || e}`;
+  } finally { btn.disabled = false; }
+}
+
+async function haLoadB() {
+  haB = await api(`/api/admin/holiday/b?month=${encodeURIComponent(haMonth)}`);
+  haBSel = new Set(haB.days);
+}
+
+async function haSaveBDays() {
+  const msg = haEl('ha-b-days-msg');
+  try {
+    const r = await api('/api/admin/holiday/b-days', { method: 'PUT', body: { month: haMonth, dates: [...haBSel].sort() } });
+    msg.style.color = '#1f7a4d';
+    msg.textContent = `${haMonth} の「所」の日を ${r.count}日 保存しました`;
+    await haLoadB();
+    haRenderB();
+  } catch (e) {
+    msg.style.color = '#c05a5a';
+    msg.textContent = `保存できませんでした: ${e.message || e}`;
+  }
+}
+
+function haBHtml() {
+  if (!haB) return '';
+  const [y, m] = haMonth.split('-').map(Number);
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const cells = Array(first).fill('<div></div>');
+  for (let d = 1; d <= n; d++) {
+    const date = `${haMonth}-${String(d).padStart(2, '0')}`;
+    const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const on = haBSel.has(date);
+    const c = on ? '#ffffff' : wd === 0 ? '#c05a5a' : wd === 6 ? '#2e6fc0' : '#1e3a5f';
+    cells.push(`<button type="button" data-b-day="${date}" style="border:1px solid ${on ? '#d64545' : '#dfe8f0'};background:${on ? '#d64545' : '#ffffff'};color:${c};border-radius:8px;padding:8px 0;font-size:13px;font-family:inherit;cursor:pointer;font-weight:${on ? 700 : 500}">${d}</button>`);
+  }
+  const head = HA_WD.map((w, i) => `<div style="text-align:center;font-size:11px;color:${i === 0 ? '#c05a5a' : i === 6 ? '#2e6fc0' : '#6b7d8f'}">${w}</div>`).join('');
+  const cnt = c => haB.members.filter(x => x.company === c).length;
+  return `<p style="margin:0 0 8px;font-size:12px;color:#4a5b6c;line-height:1.7">登録済み: 吉村一建設 <b>${cnt('yoshimura')}人</b>、来夢エンジニア <b>${cnt('laim')}人</b>${haB.noTeam ? ` ・ <span style="color:#b26a00">班が未設定 ${haB.noTeam}人</span>(日曜日をすべて「所」にします。当番表で班を設定してください)` : ''}</p>
+    <p style="margin:0 0 8px;font-size:12px;color:#4a5b6c;line-height:1.7">日付を押すと、その日が全員の「所」になります(赤=選択中)。日曜日は、班の出勤番の日を除いて自動で「所」になるので、選ばなくてかまいません。</p>
+    <div style="display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:4px;max-width:340px">${head}${cells.join('')}</div>
+    <div style="margin-top:8px"><button id="ha-b-days-save" type="button" style="border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:6px 14px;font-size:13px;font-family:inherit;cursor:pointer;color:#1e5fa8;font-weight:600">この月の「所」の日を保存</button><span id="ha-b-days-msg" style="margin-left:10px;font-size:12px"></span></div>`;
+}
+
+function haRenderB() {
+  const el = haEl('ha-b');
+  if (el) el.innerHTML = haBHtml();
+}
+
 async function haSaveQuota(month) {
   const days = haEl(`ha-days-${month}`).value.trim();
   const deadline = haEl(`ha-dl-${month}`).value.trim();
@@ -121,9 +211,9 @@ async function haSaveQuota(month) {
   }
 }
 
-async function haDownload() {
+async function haDownload(kind) {
   try {
-    const r = await api(`/api/admin/holiday/export?month=${encodeURIComponent(haMonth)}`);
+    const r = await api(`/api/admin/holiday/export?month=${encodeURIComponent(haMonth)}${kind ? '&kind=' + kind : ''}`);
     // jinjerのテンプレートと同じ Shift_JIS(BOMなし)で渡す(サーバーが変換済み)
     const bin = atob(r.csvSjis);
     const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
@@ -174,6 +264,7 @@ async function haLoadAll() {
     haMonth = haMonths().find(m => m >= today) || haStart;
   }
   await haLoadOverview();
+  await haLoadB();
 }
 
 function haRender() {
@@ -210,10 +301,21 @@ function haRender() {
         <h2 style="${h2}">③ 申請の一覧</h2>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <select id="ha-month" style="${inp}">${haMonths().map(m => `<option value="${m}" ${m === haMonth ? 'selected' : ''}>${m.replace('-', '年')}月</option>`).join('')}</select>
-          <button id="ha-csv" type="button" style="${btn}">jinjer登録用CSVをダウンロード</button>
-          <span style="font-size:11px;color:#8a99a8">休みの日は「所」、それ以外は空欄。文字コードはShift_JISで、jinjerのCSV登録用テンプレートと同じ並びです</span>
+          <button data-csv="yumesumika" type="button" style="${btn}">ゆめすみか用CSV</button>
+          <button data-csv="yoshimura" type="button" style="${btn}">吉村一建設用CSV(不動産部を含む)</button>
+          <button data-csv="laim" type="button" style="${btn}">来夢エンジニア用CSV</button>
+          <button data-csv="" type="button" style="${btn};font-weight:400">公休希望の全員分(確認用)</button>
+        </div>
+        <div style="margin-bottom:10px"><span style="font-size:11px;color:#8a99a8;line-height:1.7">休みの日は「所」、それ以外は空欄。文字コードはShift_JISで、jinjerのCSV登録用テンプレートと同じ並びです。ゆめすみか・不動産部=本人が選んだ日 / 吉村一建設(不動産部以外)・来夢エンジニア=日曜日(班の出勤番を除く)+④で選んだ日</span>
         </div>
         <div id="ha-overview">${haOverviewHtml(haOverview)}</div>
+      </section>
+      <section style="${sec}">
+        <h2 style="${h2}">④ Bグループ(不動産部・ゆめすみか以外)の「所」</h2>
+        <p style="margin:0 0 8px;font-size:12px;color:#4a5b6c;line-height:1.7">本人の入力は無く、CSVの「所」は、日曜日(その人の班の出勤番の日を除く)と、下のカレンダーで選んだ日(祝日・会社の休み)になります。対象の月は、③で選んだ月です。</p>
+        <button id="ha-b-import" type="button" style="${btn}">MS365グループから名簿を取り込む</button>
+        <span id="ha-b-import-msg" style="margin-left:10px;font-size:12px"></span>
+        <div id="ha-b" style="margin-top:12px">${haBHtml()}</div>
       </section>
     </div>`;
 }
@@ -229,13 +331,16 @@ function haRender() {
       const b = ev.target.closest('button');
       if (!b) return;
       if (b.id === 'ha-import') haImport();
-      else if (b.id === 'ha-csv') haDownload();
+      else if (b.dataset.csv !== undefined) haDownload(b.dataset.csv);
+      else if (b.id === 'ha-b-import') haImportB();
+      else if (b.id === 'ha-b-days-save') haSaveBDays();
+      else if (b.dataset.bDay) { const d = b.dataset.bDay; if (haBSel.has(d)) haBSel.delete(d); else haBSel.add(d); haRenderB(); }
       else if (b.dataset.saveQuota) haSaveQuota(b.dataset.saveQuota);
     });
     haEl('ha-body').addEventListener('change', async ev => {
       if (ev.target.id !== 'ha-month') return;
       haMonth = ev.target.value;
-      try { await haLoadOverview(); haEl('ha-overview').innerHTML = haOverviewHtml(haOverview); }
+      try { await haLoadOverview(); haEl('ha-overview').innerHTML = haOverviewHtml(haOverview); await haLoadB(); haRenderB(); }
       catch (e) { haEl('ha-overview').innerHTML = `<p style="color:#c05a5a;font-size:13px">読み込みに失敗しました: ${esc(e.message || e)}</p>`; }
     });
     await haLoadAll();

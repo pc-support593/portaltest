@@ -502,7 +502,7 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       check('公休申請: 保存すると1日だけ申請され、保存済みになる(APIにも反映)', await br.evaluate("document.getElementById('hr-msg').textContent.includes('保存しました')") && (await api('GET', '/api/admin/holiday/overview?month=2027-01')).members.find(p => p.employee_id === '9001').dates.join() === '2027-01-05');
       await br.open(sb.base + '/holiday-admin.html', 1280);
       await sleep(900);
-      check('公休管理(管理者): 対象者・月ごとの設定・申請の一覧が出る(未入力の人が分かる)', await br.evaluate("(() => { const t = document.body.textContent; return t.includes('登録済み: 2人') && t.includes('2027年12月') && t.includes('未入力') && t.includes('佐藤 美咲') && !!document.getElementById('ha-csv'); })()"));
+      check('公休管理(管理者): 対象者・月ごとの設定・申請の一覧が出る(未入力の人が分かる)', await br.evaluate("(() => { const t = document.body.textContent; return t.includes('登録済み: 2人') && t.includes('2027年12月') && t.includes('未入力') && t.includes('佐藤 美咲') && !!document.querySelector('[data-csv=\"yoshimura\"]'); })()"));
       await br.open(sb.base + '/holiday-admin.html', 390);
       await sleep(900);
       check('公休管理(390px): 横にはみ出さない', await br.evaluate(noOverflow));

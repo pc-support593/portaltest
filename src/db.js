@@ -260,6 +260,19 @@ function migrate(db) {
       PRIMARY KEY (employee_id, date)
     );
     CREATE INDEX IF NOT EXISTS idx_holiday_requests_date ON holiday_requests(date);
+    -- Bグループ(不動産部・ゆめすみか以外の全社員。2026-12-22・ユーザー依頼 #230の続き)。本人は入力しない。jinjer用CSVに「所」を入れるための名簿
+    -- 管理者がMS365グループから取り込んで丸ごと入れ替える(holiday_targets とは別。ここに載っても公休希望の入力画面は使えない)
+    CREATE TABLE IF NOT EXISTS holiday_b_members (
+      employee_id TEXT PRIMARY KEY,           -- MS365の従業員ID(=jinjerの社員番号)
+      email       TEXT NOT NULL UNIQUE,       -- 社用メールアドレス(小文字)。当番表(shift_teams)の班との照合用
+      name        TEXT NOT NULL DEFAULT '',
+      company     TEXT NOT NULL,              -- 'yoshimura'(吉村一建設) | 'laim'(来夢エンジニア)。CSVの出し分け用
+      synced_at   TEXT NOT NULL
+    );
+    -- Bグループ全員に「所」を入れる日(祝日・会社の休み等。管理者がカレンダーで選ぶ)
+    CREATE TABLE IF NOT EXISTS holiday_b_days (
+      date TEXT PRIMARY KEY                   -- ISO 8601 (YYYY-MM-DD)
+    );
     -- jinjer取込の実行状況(1行のみ id=1)
     CREATE TABLE IF NOT EXISTS day_offs_sync (
       id          INTEGER PRIMARY KEY CHECK (id = 1),

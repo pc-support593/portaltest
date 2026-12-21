@@ -115,6 +115,28 @@ function encodeSjis(str) {
   return { bytes: Buffer.from(out), unmappable: [...bad] };
 }
 
+/** その月の日曜日(YYYY-MM-DD)の一覧。純粋な関数 */
+function sundaysOf(month) {
+  const n = daysInMonth(month);
+  const out = [];
+  for (let d = 1; d <= n; d++) {
+    const date = `${month}-${String(d).padStart(2, '0')}`;
+    if (weekdayOf(date) === '日') out.push(date);
+  }
+  return out;
+}
+
+/** Bグループの人の「所」の日。日曜日(自分の班の出勤番の日を除く)+管理者が選んだ日(祝日等)。純粋な関数
+    workDates=その人の班が出勤する日(Set。班未設定なら空=日曜はすべて所) */
+function bDatesOf(month, workDates, bDays) {
+  const set = new Set(sundaysOf(month).filter(d => !workDates.has(d)));
+  bDays.forEach(d => { if (d.startsWith(month + '-')) set.add(d); });
+  return [...set].sort();
+}
+
+const EXPORT_KINDS = { yumesumika: 'ゆめすみか', yoshimura: '吉村一建設', laim: '来夢エンジニア' };
+const B_COMPANIES = new Set(['yoshimura', 'laim']);
+
 function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   const nowIso = () => new Date().toISOString();
   const emailOf = req => String(me(req).email || '').trim().toLowerCase();
@@ -213,18 +235,109 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     });
   });
 
+  /** Bグループの人の「所」の日を作る(班の出勤番の日を除いた日曜日+管理者が選んだ祝日等)。
+      班=当番表(shift_teams)の日曜定休グループ。出勤番=年間カレンダー(work_calendar)の shift_work */
+  function bMembersWithDates(month, company) {
+    const members = db.prepare('SELECT employee_id, email, name, company FROM holiday_b_members WHERE company = ? ORDER BY name').all(company);
+    const bDays = db.prepare('SELECT date FROM holiday_b_days WHERE date >= ? AND date <= ?').all(`${month}-01`, `${month}-31`).map(r => r.date);
+    const team = db.prepare("SELECT team FROM shift_teams WHERE email = ? AND calendar_group = 'sunday_off'");
+    const work = db.prepare("SELECT date FROM work_calendar WHERE calendar_group = 'sunday_off' AND type = 'shift_work' AND team = ? AND date >= ? AND date <= ?");
+    const workByTeam = new Map();
+    return members.map(m => {
+      const t = (team.get(m.email) || {}).team || '';
+      if (t && !workByTeam.has(t)) workByTeam.set(t, new Set(work.all(t, `${month}-01`, `${month}-31`).map(r => r.date)));
+      return { ...m, team: t, dates: bDatesOf(month, t ? workByTeam.get(t) : new Set(), bDays) };
+    });
+  }
+
+  function targetsWithDates(month, filter) {
+    const targets = db.prepare('SELECT employee_id, name, dept FROM holiday_targets ORDER BY dept, name').all().filter(filter);
+    const byEmp = new Map(targets.map(t => [t.employee_id, []]));
+    db.prepare('SELECT employee_id, date FROM holiday_requests WHERE date >= ? AND date <= ? ORDER BY date').all(`${month}-01`, `${month}-31`)
+      .forEach(r => { if (byEmp.has(r.employee_id)) byEmp.get(r.employee_id).push(r.date); });
+    return targets.map(t => ({ ...t, dates: byEmp.get(t.employee_id) }));
+  }
+
+  /** jinjer登録用CSV。kind 省略=公休希望の対象者(Aグループ)全員(従来どおり)。
+      kind=yumesumika: ゆめすみか(A)/ yoshimura: 不動産部ほか(A)+吉村一建設のB / laim: 来夢エンジニア(B) */
   app.get('/api/admin/holiday/export', (req, res) => {
     if (!requireAdmin(req, res)) return;
     const month = String(req.query.month || '');
     if (!MONTH_RE.test(month)) return res.status(400).json({ error: '月の形式が不正です' });
-    const targets = db.prepare('SELECT employee_id, name FROM holiday_targets ORDER BY dept, name').all();
-    const byEmp = new Map(targets.map(t => [t.employee_id, []]));
-    db.prepare('SELECT employee_id, date FROM holiday_requests WHERE date >= ? AND date <= ? ORDER BY date').all(`${month}-01`, `${month}-31`)
-      .forEach(r => { if (byEmp.has(r.employee_id)) byEmp.get(r.employee_id).push(r.date); });
-    const csv = buildCsv(month, targets.map(t => ({ ...t, dates: byEmp.get(t.employee_id) })));
+    const kind = String(req.query.kind || '');
+    if (kind && !EXPORT_KINDS[kind]) return res.status(400).json({ error: 'kind が不正です' });
+    let members;
+    if (!kind) members = targetsWithDates(month, () => true);
+    else if (kind === 'yumesumika') members = targetsWithDates(month, t => t.dept === 'ゆめすみか');
+    else if (kind === 'yoshimura') members = [...targetsWithDates(month, t => t.dept !== 'ゆめすみか'), ...bMembersWithDates(month, 'yoshimura')];
+    else members = bMembersWithDates(month, 'laim');
+    const csv = buildCsv(month, members);
     const enc = encodeSjis(csv);
     // csv=UTF-8の文字列(確認用)、csvSjis=jinjerへ取り込むShift_JISのバイト列(base64)、unmappable=Shift_JISにできず「?」にした文字
-    res.json({ filename: `公休希望_${month}.csv`, csv, csvSjis: enc.bytes.toString('base64'), unmappable: enc.unmappable });
+    res.json({ filename: `公休希望_${month}${kind ? '_' + EXPORT_KINDS[kind] : ''}.csv`, csv, csvSjis: enc.bytes.toString('base64'), unmappable: enc.unmappable, count: members.length });
+  });
+
+  // ---- Bグループ(不動産部・ゆめすみか以外。本人は入力せず、日曜日(班の出勤番を除く)と管理者が選んだ日が「所」) ----
+  app.get('/api/admin/holiday/b', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    res.set('Cache-Control', 'no-store');
+    const month = String(req.query.month || '');
+    if (!MONTH_RE.test(month)) return res.status(400).json({ error: '月の形式が不正です' });
+    const members = [...bMembersWithDates(month, 'yoshimura'), ...bMembersWithDates(month, 'laim')]
+      .map(m => ({ name: m.name, company: m.company, team: m.team, count: m.dates.length }));
+    const days = db.prepare('SELECT date FROM holiday_b_days WHERE date >= ? AND date <= ? ORDER BY date').all(`${month}-01`, `${month}-31`).map(r => r.date);
+    res.json({ month, days, members, noTeam: members.filter(m => !m.team).length });
+  });
+
+  /** 「所」を入れる日(祝日等)を、その月の分だけ丸ごと入れ替える */
+  app.put('/api/admin/holiday/b-days', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const month = String((req.body && req.body.month) || '');
+    if (!MONTH_RE.test(month) || month < START_MONTH) return res.status(400).json({ error: `月は ${START_MONTH} 以降の YYYY-MM で指定してください` });
+    const dates = req.body && req.body.dates;
+    if (!Array.isArray(dates) || dates.length > 31) return res.status(400).json({ error: 'dates が不正です' });
+    const uniq = [...new Set(dates.map(String))];
+    if (uniq.some(d => !isRealDate(d) || !d.startsWith(month + '-'))) return res.status(400).json({ error: '日付がその月の日付ではありません' });
+    inTransaction(() => {
+      db.prepare('DELETE FROM holiday_b_days WHERE date >= ? AND date <= ?').run(`${month}-01`, `${month}-31`);
+      const ins = db.prepare('INSERT INTO holiday_b_days (date) VALUES (?)');
+      uniq.forEach(d => ins.run(d));
+    });
+    res.json({ ok: true, count: uniq.length });
+  });
+
+  /** Bグループの名簿の入れ替え(管理画面がMS365グループから集めた {employee_id, email, name, company})。
+      公休希望の対象者(Aグループ)と重なる人は、Aを優先してBから外す */
+  app.put('/api/admin/holiday/b-members', (req, res) => {
+    if (!requireAdmin(req, res)) return;
+    const list = req.body && req.body.members;
+    if (!Array.isArray(list) || !list.length) return res.status(400).json({ error: 'members が空です' });
+    if (list.length > MAX_TARGETS) return res.status(400).json({ error: `人数が多すぎます(${MAX_TARGETS}人まで)` });
+    const aMails = new Set(db.prepare('SELECT email FROM holiday_targets').all().map(r => r.email));
+    const rows = [], ids = new Set(), mails = new Set();
+    let excluded = 0, overlap = 0;
+    for (const m of list) {
+      const email = String((m && m.email) || '').trim().toLowerCase();
+      const id = String((m && m.employee_id) || '').trim();
+      const company = String((m && m.company) || '');
+      if (!email || !email.includes('@')) return res.status(400).json({ error: 'メールアドレスが空の人がいます' });
+      if (!B_COMPANIES.has(company)) return res.status(400).json({ error: `company が不正です(${email})` });
+      if (EXCLUDE_EMAILS.has(email)) { excluded++; continue; }
+      if (aMails.has(email)) { overlap++; continue; }
+      if (!id || id.length > 32) return res.status(400).json({ error: `従業員IDが空・不正な人がいます(${email})` });
+      if (ids.has(id)) return res.status(400).json({ error: `従業員IDが重複しています(${id})` });
+      if (mails.has(email)) return res.status(400).json({ error: `メールアドレスが重複しています(${email})` });
+      ids.add(id); mails.add(email);
+      rows.push({ id, email, name: String((m && m.name) || '').trim().slice(0, 60), company });
+    }
+    if (!rows.length) return res.status(400).json({ error: '対象者がいません' });
+    inTransaction(() => {
+      db.prepare('DELETE FROM holiday_b_members').run();
+      const ins = db.prepare('INSERT INTO holiday_b_members (employee_id, email, name, company, synced_at) VALUES (?, ?, ?, ?, ?)');
+      const at = nowIso();
+      rows.forEach(r => ins.run(r.id, r.email, r.name, r.company, at));
+    });
+    res.json({ ok: true, count: rows.length, excluded, overlap });
   });
 
   /** 対象者の入れ替え。管理画面がMS365グループから集めた一覧({employee_id, email, name, dept})を受け取る。
@@ -264,4 +377,4 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   });
 }
 
-module.exports = { encodeSjis, viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };
+module.exports = { sundaysOf, bDatesOf, encodeSjis, viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };

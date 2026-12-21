@@ -362,6 +362,29 @@ const files = {
   check('公休: CSVはShift_JIS(BOMなし・復号すると元のCSVと一致)', hl_sj[0] === 0x32 && hl_sj[0] !== 0xef && new TextDecoder('shift_jis').decode(hl_sj) === hl_ex.csv && Array.isArray(hl_ex.unmappable), hl_sj.slice(0, 8).toString('hex'));
   const hl_enc = hl_H.encodeSjis('髙﨑 太郎😀');
   check('公休: Shift_JIS変換(髙・﨑は変換でき、絵文字は?+報告)', hl_enc.bytes.includes(0xfb) && hl_enc.unmappable.join('') === '😀', JSON.stringify(hl_enc.unmappable));
+
+  // ---- Bグループ(日曜日(班の出勤番を除く)+管理者が選んだ日が「所」) ----
+  const hb_u = (await json('PUT', '/api/admin/holiday/b-members', { members: [
+    { employee_id: '9101', email: 'hb1@yoshimuraichi.com', name: '吉村 太郎', company: 'yoshimura' },
+    { employee_id: '9102', email: 'hb2@yoshimuraichi.com', name: '来夢 花子', company: 'laim' },
+    { employee_id: '9103', email: hl_me0, name: 'A重複', company: 'yoshimura' },
+    { employee_id: '9104', email: 'kotani@yoshimuraichi.com', name: '小谷', company: 'yoshimura' }] }));
+  check('公休B: 名簿の取り込み(Aと重なる人・kotaniは外す)', hb_u.status === 200 && hb_u.data.count === 2 && hb_u.data.overlap === 1 && hb_u.data.excluded === 1, JSON.stringify(hb_u.data));
+  check('公休B: 不正な company は400', (await json('PUT', '/api/admin/holiday/b-members', { members: [{ employee_id: '1', email: 'x@yoshimuraichi.com', name: 'x', company: 'zzz' }] })).status === 400);
+  await json('PUT', '/api/admin/shift-teams', { email: 'hb1@yoshimuraichi.com', calendar_group: 'sunday_off', team: 'A' });
+  await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-01-10,sunday_off,A,shift_work,出勤番\n2027-01-24,sunday_off,B,shift_work,出勤番' });
+  check('公休B: 「所」の日(祝日等)の保存・不正な日付は400', (await json('PUT', '/api/admin/holiday/b-days', { month: '2027-01', dates: ['2027-01-01', '2027-01-11'] })).status === 200
+    && (await json('PUT', '/api/admin/holiday/b-days', { month: '2027-01', dates: ['2027-02-01'] })).status === 400
+    && (await json('PUT', '/api/admin/holiday/b-days', { month: '2026-12', dates: [] })).status === 400);
+  const hb_y = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yoshimura')).data;
+  const hb_row = (csv, name) => (csv.split('\r\n').find(l => l.startsWith(name + ',')) || '').split(',').slice(2).map((c, i) => (c ? i + 1 : 0)).filter(Boolean).join();
+  check('公休B: 吉村一建設用=Aの不動産部+B(班Aは10日が出勤番で空欄・日曜3,17,24,31と祝日1,11が所)', hb_y.filename === '公休希望_2027-01_吉村一建設.csv' && hb_row(hb_y.csv, '吉村 太郎') === '1,3,11,17,24,31' && hb_y.csv.includes('佐藤 美咲,9001,') && !hb_y.csv.includes('来夢 花子') && !hb_y.csv.includes('開発 太郎'), hb_y.csv);
+  const hb_l = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=laim')).data;
+  check('公休B: 来夢エンジニア用=班未設定は日曜すべて+祝日', hb_row(hb_l.csv, '来夢 花子') === '1,3,10,11,17,24,31' && !hb_l.csv.includes('吉村 太郎'), hb_l.csv);
+  const hb_m = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yumesumika')).data;
+  check('公休B: ゆめすみか用=ゆめすみかのAだけ・不正なkindは400', hb_m.csv.includes('開発 太郎,9002,') && !hb_m.csv.includes('吉村 太郎') && (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=zzz')).status === 400);
+  const hb_o = (await json('GET', '/api/admin/holiday/b?month=2027-01')).data;
+  check('公休B: 一覧(日・人数・班未設定)', hb_o.days.join() === '2027-01-01,2027-01-11' && hb_o.members.length === 2 && hb_o.noTeam === 1, JSON.stringify(hb_o));
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '2026-01-01' });
   check('公休: 締め切りを過ぎると本人は変更できない(409)・画面データも変更不可。管理者の一覧は見られる', (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-21'] })).status === 409 && (await json('GET', '/api/holiday/me?month=2027-01')).data.locked === true && (await json('GET', '/api/admin/holiday/overview?month=2027-01')).status === 200);
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '' });
