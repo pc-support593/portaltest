@@ -837,10 +837,22 @@ async function refreshFormRoomBusy() {
 /** 予定作成フォーム内: 選択中の拠点/区分け/部門・時間帯で空いている会議室・社用車をプルダウンの選択肢にする
     (2026-09-07: チップのクリック選択からプルダウン選択に変更。ユーザー指示)。
     変更時は自分の元の予約時間帯を「埋まっている」扱いにしない(submitCreateFormの重複チェックと同じ基準)。 */
+// 区分けの会議室が1つだけ(社長室・会長室・専務室)で、その1つが選べるときは、最初から選択済みにする(2026-12-22・ユーザー指示。
+// 2つ以上あるとき・ほかの区分けは、従来どおり「選択してください」)
+const AUTO_SELECT_ROOM_SITES = { yoshimura: ['ceo', 'chairman', 'executive'] };
+function autoSelectOnly(f, master, choices) {
+  if (choices.length !== 1 || master.rooms.filter(r => r.site === f.site).length !== 1) return false;
+  if (!(AUTO_SELECT_ROOM_SITES[f.resourceType] || []).includes(f.site)) return false;
+  f.room = choices[0].id;
+  return true;
+}
+
 function roomOptionsHtml(f) {
   const master = resourceMaster(f.resourceType);
   if (!master) return '';
   if (f.mode && f.mode !== 'single') { // 複数の日程: 1日分の空きでは絞らない(全ての日の空きは、作成するときに確認する)
+    const siteRooms = master.rooms.filter(r => r.site === f.site);
+    if (autoSelectOnly(f, master, siteRooms)) return siteRooms.map(r => `<option value="${r.id}" selected>${esc(r.name)}</option>`).join('');
     return `<option value="" ${f.room ? '' : 'selected'} disabled>選択してください(空きは作成時に全ての日を確認)</option>` +
       master.rooms.filter(r => r.site === f.site).map(r => `<option value="${r.id}" ${r.id === f.room ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
   }
@@ -852,6 +864,7 @@ function roomOptionsHtml(f) {
     !(f.roomBusy[r.id] || []).some(it => it.start < f.end && it.end > f.start && !isOwnOriginalSlot(r.id, it))
   );
   if (!free.length) return `<option value="">この時間帯に空いている${esc(master.itemLabel)}はありません</option>`;
+  if (autoSelectOnly(f, master, free)) return free.map(r => `<option value="${r.id}" selected>${esc(r.name)}</option>`).join('');
   return `<option value="" ${f.room ? '' : 'selected'} disabled>選択してください</option>` +
     free.map(r => `<option value="${r.id}" ${r.id === f.room ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
 }

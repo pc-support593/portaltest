@@ -340,6 +340,15 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     check('月の予定(390px): 予約先はプルダウン+「空きを見る →」(長いリンクは出ない)。選び替えで行き先と右の枠が変わる', await br.evaluate("(async () => { const sel = document.getElementById('rooms-select'), go = document.getElementById('rooms-go'); const hidden = getComputedStyle(document.getElementById('rooms-link')).display === 'none'; const txt = go.textContent.trim() === '空きを見る →'; const opts = [...sel.options].map(o => o.value).join(','); sel.value = 'cars'; sel.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); const carsOk = go.getAttribute('href') === 'rooms.html?view=cars' && state.gridTab === 'cars'; sel.value = 'yoshimura'; sel.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(r => setTimeout(r, 300)); const yOk = go.getAttribute('href') === 'rooms.html?view=yoshimura' && state.gridTab === 'yoshimura'; const one = go.getBoundingClientRect().height < 44 && sel.getBoundingClientRect().top === sel.getBoundingClientRect().top; return hidden && txt && opts === 'yoshimura,sites,cars' && carsOk && yOk && one; })()"));
     await br.open(`${sb.base}/schedule.html`, 1280, 900, "document.querySelectorAll('#week-events [data-week-day]').length === 7");
 
+    // 予定の作成: 区分けの会議室が1つだけ(社長室・会長室・専務室)なら最初から選択済み。2つ以上・ほかの区分けは「選択してください」(2026-12-22・ユーザー指示)
+    const roomOpts = (site, extra = '') => br.evaluate(`(() => { const f = { resourceType: 'yoshimura', site: '${site}', room: '', roomBusy: {}, date: '2026-12-25', start: '10:00', end: '11:00', mode: 'single' ${extra} }; const html = roomOptionsHtml(f); return JSON.stringify({ room: f.room, selected: /<option value="[^"]+" selected>/.test(html), placeholder: /選択してください/.test(html) }); })()`);
+    const ceoOpt = JSON.parse(await roomOpts('ceo')), execOpt = JSON.parse(await roomOpts('executive')), chairOpt = JSON.parse(await roomOpts('chairman'));
+    check('予定の作成: 社長室・会長室・専務室は、1つだけなので最初から選択済み', ceoOpt.room === 'ceo1' && ceoOpt.selected && !ceoOpt.placeholder && execOpt.room === 'executive1' && chairOpt.room === 'chairman1');
+    const honshaOpt = JSON.parse(await roomOpts('honsha')), annexOpt = JSON.parse(await roomOpts('annex'));
+    check('予定の作成: 本社(1室)・アネックスプラザ(3室)は、自動では選ばず「選択してください」', honshaOpt.room === '' && honshaOpt.placeholder && annexOpt.room === '' && annexOpt.placeholder);
+    const busyOpt = JSON.parse(await br.evaluate("(() => { const f = { resourceType: 'yoshimura', site: 'ceo', room: '', roomBusy: { ceo1: [{ start: '09:30', end: '10:30' }] }, date: '2026-12-25', start: '10:00', end: '11:00', mode: 'single' }; const html = roomOptionsHtml(f); return JSON.stringify({ room: f.room, empty: /空いている/.test(html) }); })()"));
+    check('予定の作成: その1室が埋まっている時間帯は、選ばず「空いていません」', busyOpt.room === '' && busyOpt.empty);
+
     // ---- スタッフ予定: タブ(吉村一建設は2行固定) ----
     // 予定の編集画面: 「内容(任意)」に書かれたURLを、その下にリンクとして出す(今日の予定・予定のカードには内容を出さない)(2026-10-26・ユーザー指示)
     await br.open(`${sb.base}/schedule.html`, 1280, 900, "document.querySelectorAll('#week-events [data-week-day]').length === 7");

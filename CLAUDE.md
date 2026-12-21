@@ -187,6 +187,8 @@ Claude Design のハンドオフ([design/README.md](design/README.md))を移植�
 
 - **吉村一建設会議室の変更(2026-12-21・ユーザー指示。テスト環境のみ・本番は未反映)**: 区分け「専務室」(`executive`。ExecutiveDirector_Room@yoshimuraichi.com)を社長室・会長室と同じ独立した区分けとして追加し、本社の「2F会議室」(MainOffice_2F)を一覧から削除した(Exchange側は削除していない。画面から外しただけ)。予約の削除ができる担当者(`YOSHIMURA_REPS`): 社長室=y-honda+e-sekiya、専務室=y-honda+y-morimoto(いずれも@yoshimuraichi.com)。**担当者が実際に削除できるには、Exchange側で該当の会議室の予定表に Editor 権限が必要(§12)**。専務室には、全社員のReviewer権限・自動承諾の設定(§14)も必要。マスタは roomsData.js の1か所。
 
+- **予定の作成: 1室だけの区分けは最初から選択済み(2026-12-22・ユーザー指示。テスト環境のみ・本番は未反映)**: 予定の作成フォーム(schedule.js)で、吉村一建設会議室の区分けが**社長室・会長室・専務室**のとき、その1室が選べるなら最初から選択済みにする(`AUTO_SELECT_ROOM_SITES`・`autoSelectOnly`)。2つ以上あるとき・ほかの区分け(本社の1F会議室だけの場合も含む)・その1室が埋まっている時間帯は、従来どおり(「選択してください」/「空いていません」)。会議室予約の画面(rooms.js)は対象外。画面のファイルのみ・再起動不要。テスト: `tests/browser.js`
+
 ## 実装ルール
 
 1. **デザインは design/README.md が正**(色・余白・挙動は確定値)。見た目を変えるときは必ず照合する。ZIP内プロトタイプはREADMEより古い版なので仕様の根拠にしない
