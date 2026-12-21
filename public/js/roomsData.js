@@ -86,7 +86,8 @@ const YOSHIMURA_GROUPS = [
   { id: 'guest', name: 'ゲストプラザ' },
   { id: 'honsha', name: '本社' },
   { id: 'ceo', name: '社長室' },
-  { id: 'chairman', name: '会長室' }
+  { id: 'chairman', name: '会長室' },
+  { id: 'executive', name: '専務室' }
 ];
 
 const YOSHIMURA_ROOM_NAMES_BY_GROUP = {
@@ -101,14 +102,16 @@ const YOSHIMURA_ROOM_NAMES_BY_GROUP = {
     ['3F会議室', 'Guest_3F@yoshimuraichi.com']
   ],
   honsha: [
-    ['1F会議室', 'MainOffice_1F@yoshimuraichi.com'],
-    ['2F会議室', 'MainOffice_2F@yoshimuraichi.com']
+    ['1F会議室', 'MainOffice_1F@yoshimuraichi.com']
   ],
   ceo: [
     ['社長室', 'CEO_room@yoshimuraichi.com']
   ],
   chairman: [
     ['会長室', 'Chairman_room@yoshimuraichi.com']
+  ],
+  executive: [
+    ['専務室', 'ExecutiveDirector_Room@yoshimuraichi.com']
   ]
 };
 

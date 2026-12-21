@@ -46,7 +46,8 @@ const SITE_REPS = {
 // 吉村一建設会議室の区分け別担当者(現在はADMIN_ALL_EMAILのみ。個別担当者を追加する場合はここに追記)
 const YOSHIMURA_REPS = {
   annex: [ADMIN_ALL_EMAIL], guest: [ADMIN_ALL_EMAIL], honsha: [ADMIN_ALL_EMAIL],
-  ceo: [ADMIN_ALL_EMAIL], chairman: [ADMIN_ALL_EMAIL]
+  ceo: [ADMIN_ALL_EMAIL, 'e-sekiya@yoshimuraichi.com'], chairman: [ADMIN_ALL_EMAIL],
+  executive: [ADMIN_ALL_EMAIL, 'y-morimoto@yoshimuraichi.com']
 };
 // 社用車の部門別担当者(現在はADMIN_ALL_EMAILのみ)
 const CAR_REPS = {
