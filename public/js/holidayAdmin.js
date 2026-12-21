@@ -28,7 +28,10 @@ function haMonths() { // 2027-01〜2027-12(登録済みの月があればそこ�
 
 // テスト環境の動作確認用に、グループ外から対象者へ加える人(2026-12-22・ユーザー指示)。
 // **本番環境には反映しない**(この定数を本番の holidayAdmin.js へ持ち込まないこと。本番は不動産部・ゆめすみかのグループだけ)
-const HA_TEST_EXTRA = [{ email: 'y-honda@yoshimuraichi.com', dept: 'テスト' }];
+const HA_TEST_EXTRA = [
+  { email: 'y-honda@yoshimuraichi.com', dept: 'テスト' },
+  { email: 'y-morimoto@yoshimuraichi.com', dept: 'テスト' } // 2026-12-22・ユーザー指示(y-honda と同様、本番には反映しない)
+];
 
 /** グループ外の1人を、従業員ID付きで取得する(MS365の /users/{メール}。User.Read.All=既存の権限) */
 async function haFetchOneUser(email) {
