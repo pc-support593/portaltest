@@ -141,6 +141,14 @@ async function haImportB() {
           byEmail.set(email, { employee_id: String(u.employeeId).trim(), email, name, company: g.company });
         }
       }
+      for (const x of HA_TEST_EXTRA) { // テスト用の2人は、Aと同時にBにも入れる(both=Aと重なっても外さない。本番では使わない)
+        const email = x.email;
+        if (haExclude.includes(email)) continue;
+        const u = await haFetchOneUser(email);
+        const name = fullNameOf(u.surname, u.givenName, u.displayName) || email;
+        if (!String(u.employeeId || '').trim()) { noId.push(name); continue; }
+        byEmail.set(email, { employee_id: String(u.employeeId).trim(), email, name, company: 'yoshimura', both: true });
+      }
       if (noId.length) throw new Error(`従業員IDが未登録の人がいます(${noId.length}人): ${[...new Set(noId)].slice(0, 5).join('、')}${noId.length > 5 ? ' ほか' : ''}`);
       members = [...byEmail.values()];
     }

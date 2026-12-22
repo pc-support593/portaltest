@@ -282,6 +282,17 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     return targets.map(t => ({ ...t, dates: byEmp.get(t.employee_id) }));
   }
 
+  /** AとBの両方に入っている人(テスト用)は、CSVでは1行にまとめ、「所」の日を足し合わせる(同じ従業員IDの行を2つ作らない) */
+  function mergeById(list) {
+    const by = new Map();
+    for (const m of list) {
+      const cur = by.get(m.employee_id);
+      if (cur) cur.dates = [...new Set([...cur.dates, ...m.dates])].sort();
+      else by.set(m.employee_id, { ...m, dates: [...m.dates] });
+    }
+    return [...by.values()];
+  }
+
   /** jinjer登録用CSV。kind 省略=公休希望の対象者(Aグループ)全員(従来どおり)。
       kind=yumesumika: ゆめすみか(A)/ yoshimura: 不動産部ほか(A)+吉村一建設のB / laim: 来夢エンジニア(B) */
   app.get('/api/admin/holiday/export', (req, res) => {
@@ -293,7 +304,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     let members;
     if (!kind) members = targetsWithDates(month, () => true);
     else if (kind === 'yumesumika') members = targetsWithDates(month, t => t.dept === 'ゆめすみか');
-    else if (kind === 'yoshimura') members = [...targetsWithDates(month, t => t.dept !== 'ゆめすみか'), ...bMembersWithDates(month, 'yoshimura')];
+    else if (kind === 'yoshimura') members = mergeById([...targetsWithDates(month, t => t.dept !== 'ゆめすみか'), ...bMembersWithDates(month, 'yoshimura')]);
     else members = bMembersWithDates(month, 'laim');
     const csv = buildCsv(month, members);
     const enc = encodeSjis(csv);
@@ -354,7 +365,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
       if (!email || !email.includes('@')) return res.status(400).json({ error: 'メールアドレスが空の人がいます' });
       if (!B_COMPANIES.has(company)) return res.status(400).json({ error: `company が不正です(${email})` });
       if (EXCLUDE_EMAILS.has(email)) { excluded++; continue; }
-      if (aMails.has(email)) { overlap++; continue; }
+      if (aMails.has(email) && !(m && m.both === true)) { overlap++; continue; } // both=テスト用の人は、AとBの両方に入れる(画面のテスト用定数からだけ送られる)
       if (!id || id.length > 32) return res.status(400).json({ error: `従業員IDが空・不正な人がいます(${email})` });
       if (ids.has(id)) return res.status(400).json({ error: `従業員IDが重複しています(${id})` });
       if (mails.has(email)) return res.status(400).json({ error: `メールアドレスが重複しています(${email})` });

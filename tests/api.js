@@ -371,6 +371,14 @@ const files = {
     { employee_id: '9103', email: hl_me0, name: 'A重複', company: 'yoshimura' },
     { employee_id: '9104', email: 't-koi@yoshimuraichi.com', name: '小谷', company: 'yoshimura' }] }));
   check('公休B: 名簿の取り込み(Aと重なる人・t-koiは外す)', hb_u.status === 200 && hb_u.data.count === 2 && hb_u.data.overlap === 1 && hb_u.data.excluded === 1, JSON.stringify(hb_u.data));
+  { // both=true の人(テスト用)は、Aと重なってもBに入れる。吉村一建設用CSVでは1行にまとめる
+    const base = [{ employee_id: '9101', email: 'hb1@yoshimuraichi.com', name: '吉村 太郎', company: 'yoshimura' }, { employee_id: '9102', email: 'hb2@yoshimuraichi.com', name: '来夢 花子', company: 'laim' }];
+    const rb = await json('PUT', '/api/admin/holiday/b-members', { members: [...base, { employee_id: '9001', email: hl_me0, name: '佐藤 美咲', company: 'yoshimura', both: true }] });
+    check('公休B: both の人はAと重なってもBに入る(overlapに数えない)', rb.status === 200 && rb.data.count === 3 && rb.data.overlap === 0, JSON.stringify(rb.data));
+    const ex = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yoshimura')).data;
+    check('公休B: AとBの両方の人は、吉村一建設用CSVで1行(同じ従業員IDを2行にしない)', (ex.csv.match(/,9001,/g) || []).length === 1, ex.csv);
+    await json('PUT', '/api/admin/holiday/b-members', { members: base });
+  }
   check('公休B: 不正な company は400', (await json('PUT', '/api/admin/holiday/b-members', { members: [{ employee_id: '1', email: 'x@yoshimuraichi.com', name: 'x', company: 'zzz' }] })).status === 400);
   await json('PUT', '/api/admin/shift-teams', { email: 'hb1@yoshimuraichi.com', calendar_group: 'sunday_off', team: 'A' });
   await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-01-10,sunday_off,A,shift_work,出勤番\n2027-01-24,sunday_off,B,shift_work,出勤番' });
