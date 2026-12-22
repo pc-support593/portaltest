@@ -298,7 +298,7 @@ const PORTAL_PAGES = [
   { title: '社員名簿', url: 'organization.html', keywords: ['社員名簿', '組織図', '総務部', '部門', '組織'] },
   { title: '組織図', url: 'organization-chart.html', desktopOnly: true, keywords: ['組織図', '組織', '役職', '部長', '課長', '係長', '主任', '部門', '会長', '社長', '専務'] },
   { title: '出勤状況', url: 'attendance.html', feature: 'attendance', keywords: ['出勤', '退勤', '打刻', '出勤状況', '誰が出勤', 'jinjer', 'ジンジャー'] },
-  { title: '月間の休み表', url: 'shift-table.html', feature: 'attendance', keywords: ['休み', '休暇', '有給', '振休', 'シフト', '勤務予定', '月間', '休日', 'jinjer', 'ジンジャー'] },
+  { title: '月の休み予定表', url: 'shift-table.html', feature: 'attendance', keywords: ['休み', '休暇', '有給', '振休', 'シフト', '勤務予定', '月間', '休日', 'jinjer', 'ジンジャー'] },
   // 公休希望の画面は、メニュー「出勤関連」(総務部だけに表示。2026-12-22・ユーザー指示)から開く。検索の候補には出さない
   { title: '本日の出勤者', url: 'today-attendance.html', keywords: ['出勤', '班', 'A班', 'B班', 'C班', '当番'] },
   // 「本日のお休み」(today-off.html)は一時停止中のため検索対象から外している(2026-10-07。再開時は ENABLE_DAYOFFS=true とあわせて戻す):
@@ -370,8 +370,8 @@ const PORTAL_NAV = [
   { label: '出勤関連', href: 'holiday-request.html', also: ['holiday-admin.html', 'attendance.html', 'shift-table.html'], id: 'attendance-nav-link', hidden: true,
     children: [
       { label: '出勤状況', href: 'attendance.html', feature: 'attendance' },
-      { label: '月間の休み表', href: 'shift-table.html', feature: 'attendance' },
-      { label: '公休希望の申請', href: 'holiday-request.html' }
+      { label: '月の休み予定表', href: 'shift-table.html', feature: 'attendance' },
+      { label: 'シフト申請', href: 'holiday-request.html' }
     ] },
   // システム案内(2026-10-19・ユーザー依頼): 案B(記事型)と案C(外部リンク型)の枠組みを、テスト環境で見比べるための仮のメニュー。案が決まったら1つに統合する
   { label: 'システム案内B', href: 'system-guide-b.html' },

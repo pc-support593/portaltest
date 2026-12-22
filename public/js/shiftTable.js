@@ -1,4 +1,4 @@
-// 月間の休み表ページ(2026-11-04追加。ユーザー指示)。出勤以外(休日・休暇・半休・時間休)を、社員×日の表で出す。振休は文字色を変える。
+// 月の休み予定表ページ(2026-11-04追加。ユーザー指示)。出勤以外(休日・休暇・半休・時間休)を、社員×日の表で出す。振休は文字色を変える。
 // サーバー(src/jinjerShift.js)が jinjer の勤務予定・休暇から作った /api/shift-table だけを読む(画面からjinjerを直接呼ばない)。
 // 氏名は名字だけ。部門・並び順・列(吉村一建設/ゆめすみか)は社員名簿と同じ(orgData.js の loadOrgData を共用。出勤状況と同じ作り)。
 // 部門の取得が失敗・遅延しても表は止めない(先に部門なしで表示し、取得できたら部門分けに切り替える)。
@@ -95,7 +95,7 @@ function render(data) {
   lastSignature = sig;
   month = data.month;
   const [y, m] = data.month.split('-').map(Number);
-  el('st-title').textContent = `月間の休み表(${y}年${m}月)`;
+  el('st-title').textContent = `月の休み予定表(${y}年${m}月)`;
   el('st-next').disabled = data.month >= data.today.slice(0, 7);
   const notes = [];
   if (data.stale) notes.push(`最新の取得に失敗したため、前回取得した内容を表示しています(${data.stale})。`);

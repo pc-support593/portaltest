@@ -202,10 +202,10 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     // メニュー「出勤関連」(公休希望。2026-12-22・ユーザー指示): devモードは常に表示。上部メニュー→入力画面、ユーザーメニュー(管理者)→管理画面。検索の候補には出さない
     await sleep(600);
     check('メニュー「出勤関連」: 上部のメニュー(入力画面へ)とユーザーメニュー(管理画面へ。管理者)に出る・検索には出ない', await br.evaluate("(() => { const n = document.getElementById('attendance-nav-link'), m = document.getElementById('attendance-admin-link'); return !!n && n.style.display !== 'none' && n.textContent.startsWith('出勤関連') && n.getAttribute('href') === 'holiday-request.html' && !!m && m.style.display !== 'none' && m.textContent === '出勤関連' && m.getAttribute('href') === 'holiday-admin.html' && !searchPortalPages('公休').some(p => p.url === 'holiday-request.html'); })()"));
-    // 「出勤関連」は、クリックで小メニュー(ユーザー名のメニューと同じ見た目)を開く。キー未設定の環境では出勤状況・月間の休み表は出ない(2026-12-22・ユーザー指示)
+    // 「出勤関連」は、クリックで小メニュー(ユーザー名のメニューと同じ見た目)を開く。キー未設定の環境では出勤状況・月の休み予定表は出ない(2026-12-22・ユーザー指示)
     await br.evaluate("document.getElementById('attendance-nav-link').click()");
     await sleep(300);
-    check('「出勤関連」をクリックすると小メニューが開く(公休希望の申請。キー未設定なので出勤状況・月間の休み表は無い)・移動はしない', await br.evaluate("(() => { const p = document.querySelector('.portal-nav-menu'); const t = [...p.querySelectorAll('a')].map(x => x.textContent); return p.style.display === 'flex' && t.join() === '公休希望の申請' && location.pathname.endsWith('index.html') && document.getElementById('attendance-nav-link').getAttribute('aria-expanded') === 'true'; })()"));
+    check('「出勤関連」をクリックすると小メニューが開く(シフト申請。キー未設定なので出勤状況・月の休み予定表は無い)・移動はしない', await br.evaluate("(() => { const p = document.querySelector('.portal-nav-menu'); const t = [...p.querySelectorAll('a')].map(x => x.textContent); return p.style.display === 'flex' && t.join() === 'シフト申請' && location.pathname.endsWith('index.html') && document.getElementById('attendance-nav-link').getAttribute('aria-expanded') === 'true'; })()"));
     await br.evaluate("document.body.click()");
     await sleep(200);
     check('小メニューは、外をクリックすると閉じる', await br.evaluate("document.querySelector('.portal-nav-menu').style.display === 'none'"));
@@ -441,7 +441,7 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
         check(`attendance.html (${w}px): キーありでは表示される`, shown);
         if (shown) { await sleep(500); check(`attendance.html (${w}px): 横にはみ出さない`, await br.evaluate(noOverflow)); }
       }
-      // 月間の休み表: 横にはみ出さない(表は枠の中でスクロール)。サーバーの応答を差し替えて、名字だけ・振休の色・休日・申請中・出勤日は空欄を確認する
+      // 月の休み予定表: 横にはみ出さない(表は枠の中でスクロール)。サーバーの応答を差し替えて、名字だけ・振休の色・休日・申請中・出勤日は空欄を確認する
       const stData = { month: '2026-11', days: 30, today: '2026-11-04', stale: '', fetchedAt: new Date().toISOString(), people: [
         { email: 'a@x.com', name: '山田 太郎', cells: { '2026-11-02': { t: 'leave', label: '振休', pending: false, furi: true }, '2026-11-03': { t: 'leave', label: '午前休', pending: true, furi: false }, '2026-11-07': { t: 'holiday', label: '休日' } } },
         { email: 'b@x.com', name: '佐藤 花子', cells: {} } ] };
@@ -455,7 +455,7 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       await sleep(700);
       const stInfo = await br.evaluate("(() => { const t = [...document.querySelectorAll('#st-body td')].map(td => [td.textContent, getComputedStyle(td).color]); const names = [...document.querySelectorAll('#st-body td[style*=\"sticky\"]')].map(td => td.textContent); return JSON.stringify({ t, names, title: document.getElementById('st-title').textContent, next: document.getElementById('st-next').disabled }); })()");
       const si = JSON.parse(stInfo || '{}');
-      check('月間の休み表: 名字だけ表示・振休は別の文字色・申請中に※・休日・出勤日は空欄・現在の月では「次の月」が押せない',
+      check('月の休み予定表: 名字だけ表示・振休は別の文字色・申請中に※・休日・出勤日は空欄・現在の月では「次の月」が押せない',
         si.names && si.names.includes('山田') && si.names.includes('佐藤') && !si.names.includes('山田 太郎') && si.t.some(([x, c]) => x === '振休' && c === 'rgb(123, 63, 160)') && si.t.some(([x, c]) => x === '午前休※' && c === 'rgb(178, 106, 0)') && si.t.some(([x]) => x === '休日') && si.t.filter(([x]) => x === '').length >= 40 && si.title.includes('2026年11月') && si.next === true, stInfo);
       await br.setPreScript(null);
       // 「最新の情報に更新」を押しても、jinjerを呼ぶ取り込みAPIは使わず、保存済みデータの読み直し(GET)だけ
@@ -471,7 +471,7 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       await sleep(600);
       await br.evaluate("document.getElementById('attendance-nav-link').click()");
       await sleep(300);
-      check('「出勤関連」の小メニュー: キーありでは、出勤状況・月間の休み表・公休希望の申請が並び、リンク先が正しい', await br.evaluate("(() => { const l = [...document.querySelectorAll('.portal-nav-menu a')].map(x => x.textContent + '>' + x.getAttribute('href')); return l.join() === '出勤状況>attendance.html,月間の休み表>shift-table.html,公休希望の申請>holiday-request.html'; })()"));
+      check('「出勤関連」の小メニュー: キーありでは、出勤状況・月の休み予定表・シフト申請が並び、リンク先が正しい', await br.evaluate("(() => { const l = [...document.querySelectorAll('.portal-nav-menu a')].map(x => x.textContent + '>' + x.getAttribute('href')); return l.join() === '出勤状況>attendance.html,月の休み予定表>shift-table.html,シフト申請>holiday-request.html'; })()"));
     } finally { await sbk.stop(); }
 
     // ---- お知らせ編集担当(Portal.NewsEditor。2026-12-14): 管理画面はお知らせのタブだけ。「管理」メニューは出る ----

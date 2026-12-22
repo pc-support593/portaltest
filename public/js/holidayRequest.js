@@ -1,4 +1,4 @@
-// 公休希望の申請(メンバー用。スマホで押しやすいカレンダー)。2026-11-18・ユーザー依頼 #230。
+// シフト申請(メンバー用。スマホで押しやすいカレンダー)。2026-11-18・ユーザー依頼 #230。
 // 自分の休みたい日(公休)をタップして選び、「保存」で申請する。承認は無い。締め切り(設定があれば)までは何度でも変更できる。
 // 休み日数(全員共通・管理者が月ごとに登録)を超える選択はできない。サーバー(src/holiday.js)が同じ検証をする。
 'use strict';
@@ -29,13 +29,13 @@ function hrRender() {
   const body = hrEl('hr-body');
   if (!state) return;
   if (!state.target) {
-    hrEl('hr-title').textContent = '公休希望の申請';
+    hrEl('hr-title').textContent = 'シフト申請';
     body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">この画面は、不動産部・ゆめすみかのメンバーが公休希望を申請するための画面です。あなたは申請の対象ではありません。</p>';
     return;
   }
   if (!state.month) {
-    hrEl('hr-title').textContent = '公休希望の申請';
-    body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">公休希望の申請は、2027年4月分から始まります。申請できる月になったら、この画面に出ます。</p>';
+    hrEl('hr-title').textContent = 'シフト申請';
+    body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">シフト申請は、2027年4月分から始まります。申請できる月になったら、この画面に出ます。</p>';
     return;
   }
   const [y, m] = state.month.split('-').map(Number);
