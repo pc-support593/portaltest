@@ -387,9 +387,9 @@ const files = {
   const hb_o = (await json('GET', '/api/admin/holiday/b?month=2027-01')).data;
   check('公休B: 一覧に各班の出勤番の日(teamDays)が入る', JSON.stringify(hb_o.teamDays) === JSON.stringify([{ date: '2027-01-10', type: 'shift_work', team: 'A' }, { date: '2027-01-24', type: 'shift_work', team: 'B' }]), JSON.stringify(hb_o.teamDays));
   check('公休B: 一覧(日・人数・班未設定)', hb_o.days.join() === '2027-01-01,2027-01-11' && hb_o.members.length === 2 && hb_o.noTeam === 1, JSON.stringify(hb_o));
-  // 班の振替休日(年間カレンダーの shift_off)は、その班の人だけ「所」。祝日など・お盆・年末年始(holiday・holiday_1)は管理画面に渡す(2026-12-22・ユーザー指示)
+  // 班の振替休日(年間カレンダーの shift_holiday)は、その班の人だけ「所」。祝日など・お盆・年末年始(holiday・holiday_1)は管理画面に渡す(2026-12-22・ユーザー指示)
   // 出勤番の土曜日は、その班だけが出勤し、ほかの班は「所」(2026-12-22・ユーザー指示)。2027-01 の土曜日=2,9,16,23,30
-  await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-01-01,sunday_off,,holiday,元日\n2027-01-02,sunday_off,,holiday_1,年始休み\n2027-01-09,sunday_off,A,shift_work,Ａ班出勤\n2027-01-10,sunday_off,A,shift_work,出勤番\n2027-01-13,sunday_off,A,shift_off,振替休日\n2027-01-16,sunday_off,B,shift_work,Ｂ班出勤\n2027-01-20,sunday_off,B,shift_off,振替休日\n2027-01-24,sunday_off,B,shift_work,出勤番\n2027-01-27,wednesday_off,A,shift_off,振替休日\n2027-01-30,wednesday_off,C,shift_work,水曜側の出勤' });
+  await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-01-01,sunday_off,,holiday,元日\n2027-01-02,sunday_off,,holiday_1,年始休み\n2027-01-09,sunday_off,A,shift_work,Ａ班出勤\n2027-01-10,sunday_off,A,shift_work,出勤番\n2027-01-13,sunday_off,A,shift_holiday,振替休日\n2027-01-16,sunday_off,B,shift_work,Ｂ班出勤\n2027-01-20,sunday_off,B,shift_holiday,振替休日\n2027-01-24,sunday_off,B,shift_work,出勤番\n2027-01-27,wednesday_off,A,shift_holiday,振替休日\n2027-01-30,wednesday_off,C,shift_work,水曜側の出勤' });
   const hb_y2 = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yoshimura')).data;
   check('公休B: 班Aの人=班Aの振替休日(13日)と、班Bが出勤番の土曜(16日)も「所」。自分の班の出勤番の土曜(9日)・班Bの振替休日(20日)・出勤番の無い土曜(23日)・水曜定休側(27日・30日)は入らない', hb_row(hb_y2.csv, '吉村 太郎') === '1,3,11,13,16,17,24,31', hb_y2.csv);
   const hb_l2 = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=laim')).data;

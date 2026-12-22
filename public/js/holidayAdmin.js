@@ -213,7 +213,7 @@ function haTeamChipsHtml(date, on) {
   if (!rows.length) return '';
   const chips = rows.map(x => {
     const col = haTeamColor(x.team);
-    const off = x.type === 'shift_off';
+    const off = x.type === 'shift_holiday';
     const label = esc(haTeamShort(x.team));
     // 選択中(赤い背景)の日でも読めるよう、白地のチップにする
     return `<span class="ha-team-chip" title="${esc(x.team)}${off ? ' 振替休日' : ' 出勤番'}" style="display:inline-block;min-width:13px;padding:0 2px;border-radius:7px;font-size:9px;line-height:13px;font-weight:700;border:1.5px solid ${col};${off ? `background:#fff;color:${col}` : `background:${col};color:#fff`}">${label}</span>`;
