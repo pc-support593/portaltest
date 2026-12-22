@@ -205,7 +205,10 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   app.get('/api/admin/holiday/quota', (req, res) => {
     if (!requireAdmin(req, res)) return;
     res.set('Cache-Control', 'no-store');
-    res.json({ startMonth: START_MONTH, rows: db.prepare('SELECT month, days, deadline FROM holiday_quota ORDER BY month').all() });
+    // calendarLastMonth: 年間カレンダー(work_calendar)に登録されている一番後ろの月。画面はその年の12月まで月を出す
+    const last = db.prepare('SELECT MAX(date) AS d FROM work_calendar').get();
+    res.json({ startMonth: START_MONTH, calendarLastMonth: last && last.d ? String(last.d).slice(0, 7) : '',
+      rows: db.prepare('SELECT month, days, deadline FROM holiday_quota ORDER BY month').all() });
   });
 
   app.put('/api/admin/holiday/quota', (req, res) => {

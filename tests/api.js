@@ -398,6 +398,12 @@ const files = {
   await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-02-11,sunday_off,,holiday,建国記念の日\n2027-02-12,sunday_off,A,holiday,A班だけの休み' });
   check('公休B: 班つきの休みの行は calendarDays に入れない(全員分の事前選択にしない)', JSON.stringify((await json('GET', '/api/admin/holiday/b?month=2027-02')).data.calendarDays.map(c => c.date)) === JSON.stringify(['2027-02-11']));
   check('公休B: 年間カレンダーの休みが無い月は calendarDays が空', ((await json('GET', '/api/admin/holiday/b?month=2027-03')).data.calendarDays || null).length === 0);
+  { // 年間カレンダーに2028年が入ると、管理画面が月を広げられるよう、最後の月を返す。2028年の休み日数も登録できる
+    await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2028-03-01,sunday_off,,event,テスト行事' });
+    const q = await json('GET', '/api/admin/holiday/quota');
+    check('公休: 年間カレンダーの最後の月を返す(2028年のカレンダーを取り込むと管理画面の月が広がる)', q.data && q.data.calendarLastMonth === '2028-03');
+    check('公休: 2028年の休み日数も登録できる', (await json('PUT', '/api/admin/holiday/quota', { month: '2028-01', days: 4, deadline: '' })).status === 200);
+  }
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '2026-01-01' });
   check('公休: 締め切りを過ぎると本人は変更できない(409)・画面データも変更不可。管理者の一覧は見られる', (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-21'] })).status === 409 && (await json('GET', '/api/holiday/me?month=2027-01')).data.locked === true && (await json('GET', '/api/admin/holiday/overview?month=2027-01')).status === 200);
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '' });

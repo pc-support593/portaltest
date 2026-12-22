@@ -4,7 +4,7 @@
 
 const haEl = id => document.getElementById(id);
 const HA_WD = ['日', '月', '火', '水', '木', '金', '土'];
-let haQuota = [], haStart = '2027-01', haTargets = [], haMonth = '', haB = null, haBSel = new Set();
+let haCalLast = '', haQuota = [], haStart = '2027-01', haTargets = [], haMonth = '', haB = null, haBSel = new Set();
 
 // 対象グループ: 不動産部とゆめすみか(kotaniはサーバー側で対象外にする)
 const HA_GROUPS = () => [
@@ -12,11 +12,13 @@ const HA_GROUPS = () => [
   ...YUMESUMIKA_GROUPS.map(g => ({ dept: 'ゆめすみか', groupMail: g.groupMail }))
 ];
 
-function haMonths() { // 2027-01〜2027-12(登録済みの月があればそこまで広げる)
+function haMonths() { // 2027-01〜2027-12。登録済みの休み日数・年間カレンダーがあれば、その月のある年の12月まで広げる(年1回のカレンダー登録で翌年が出る)
   const out = [];
   const [sy, sm] = haStart.split('-').map(Number);
   let last = '2027-12';
   haQuota.forEach(r => { if (r.month > last) last = r.month; });
+  if (haCalLast && haCalLast > last) last = haCalLast;
+  last = last.slice(0, 4) + '-12';
   for (let i = 0; ; i++) {
     const d = new Date(Date.UTC(sy, sm - 1 + i, 1));
     const m = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -312,7 +314,7 @@ async function haLoadOverview() {
 
 async function haLoadAll() {
   const [q, t] = await Promise.all([api('/api/admin/holiday/quota'), api('/api/admin/holiday/targets')]);
-  haQuota = q.rows; haStart = q.startMonth; haTargets = t.rows;
+  haQuota = q.rows; haStart = q.startMonth; haCalLast = q.calendarLastMonth || ''; haTargets = t.rows;
   if (!haMonth) {
     const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7); // 日本時間の月
     haMonth = haMonths().find(m => m >= today) || haStart;
