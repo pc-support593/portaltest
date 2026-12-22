@@ -389,7 +389,7 @@ function haRender() {
         <h2 style="${h2}">③ Bグループ(不動産部・ゆめすみか以外)の「所」</h2>
         <div>
           <div>
-            <p style="${p}">本人の入力は無く、CSVの「所」は、日曜日と出勤番がある土曜日(どちらもその人の班の出勤番の日を除く)、その人の班の振替休日、右のカレンダーで選んで保存した日(祝日・会社の休み)になります。対象の月は、④ で選んだ月です。</p>
+            <p style="${p}">本人の入力は無く、CSVの「所」は、日曜日と出勤番がある土曜日(どちらもその人の班の出勤番の日を除く)、その人の班の振替休日、下のカレンダーで選んで保存した日(祝日・会社の休み)になります。対象の月は、④ で選んだ月です。</p>
             <button id="ha-b-import" type="button" style="${btn}">MS365グループから名簿を取り込む</button>
             <p id="ha-b-import-msg" style="margin:8px 0 0;font-size:12px;min-height:16px"></p>
             <div id="ha-b-info">${haBInfoHtml()}</div>
