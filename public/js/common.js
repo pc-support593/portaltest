@@ -299,7 +299,7 @@ const PORTAL_PAGES = [
   { title: '組織図', url: 'organization-chart.html', desktopOnly: true, keywords: ['組織図', '組織', '役職', '部長', '課長', '係長', '主任', '部門', '会長', '社長', '専務'] },
   { title: '出勤状況', url: 'attendance.html', feature: 'attendance', keywords: ['出勤', '退勤', '打刻', '出勤状況', '誰が出勤', 'jinjer', 'ジンジャー'] },
   { title: '月間の休み表', url: 'shift-table.html', feature: 'attendance', keywords: ['休み', '休暇', '有給', '振休', 'シフト', '勤務予定', '月間', '休日', 'jinjer', 'ジンジャー'] },
-  { title: '公休希望の申請', url: 'holiday-request.html', keywords: ['公休', '休み', '希望', '申請', 'シフト', 'シフト表', '休み希望', '不動産部', 'ゆめすみか'] },
+  // 公休希望の画面は、メニュー「出勤関連」(総務部だけに表示。2026-12-22・ユーザー指示)から開く。検索の候補には出さない
   { title: '本日の出勤者', url: 'today-attendance.html', keywords: ['出勤', '班', 'A班', 'B班', 'C班', '当番'] },
   // 「本日のお休み」(today-off.html)は一時停止中のため検索対象から外している(2026-10-07。再開時は ENABLE_DAYOFFS=true とあわせて戻す):
   // { title: '本日のお休み', url: 'today-off.html', keywords: ['休み', '休暇', '有給', '有休', '半休', '休日', '不在', 'jinjer', 'ジンジャー'] },
@@ -365,6 +365,8 @@ const PORTAL_NAV = [
   // スタッフ予定(2026-10-08・ユーザー指示)。既定の遷移先は吉村一建設。ゆめすみかのアカウントの人は、サインイン後に
   // yumesumika-schedule.html へ切り替わる(showPortalAdminLink内)。2つのページはどちらでも、このメニューを強調表示する
   { label: 'スタッフ予定', href: 'yoshimuraichi-schedule.html', also: ['yumesumika-schedule.html'], id: 'staff-nav-link' },
+  // 出勤関連(2026-12-22・ユーザー指示): 公休希望の画面。当面は総務部のメンバーにだけ表示する(showAttendanceLinks が、サインイン後に所属グループを見て出す。devモードは常に表示)
+  { label: '出勤関連', href: 'holiday-request.html', also: ['holiday-admin.html'], id: 'attendance-nav-link', hidden: true },
   // システム案内(2026-10-19・ユーザー依頼): 案B(記事型)と案C(外部リンク型)の枠組みを、テスト環境で見比べるための仮のメニュー。案が決まったら1つに統合する
   { label: 'システム案内B', href: 'system-guide-b.html' },
   { label: 'システム案内C', href: 'system-guide-c.html' },
@@ -416,6 +418,16 @@ function setupUserMenu(header) {
   admin.style.display = 'none'; // 管理者にだけ showPortalAdminLink が表示する
   if ((location.pathname.split('/').pop() || '') === 'admin.html') admin.style.cssText += ';font-weight:700;color:#1e5fa8';
   menu.appendChild(admin);
+
+  const attAdmin = document.createElement('a'); // 公休希望の管理画面(2026-12-22・ユーザー指示。名称は「出勤関連」)。Portal.Admin の人にだけ表示する
+  attAdmin.href = 'holiday-admin.html';
+  attAdmin.id = 'attendance-admin-link';
+  attAdmin.className = 'portal-menu-item';
+  attAdmin.setAttribute('role', 'menuitem');
+  attAdmin.textContent = '出勤関連';
+  attAdmin.style.display = 'none';
+  if ((location.pathname.split('/').pop() || '') === 'holiday-admin.html') attAdmin.style.cssText += ';font-weight:700;color:#1e5fa8';
+  menu.appendChild(attAdmin);
 
   const logout = document.getElementById('logout-link');
   if (logout) {
@@ -471,8 +483,8 @@ function setupMobileMenu(header) {
   menu.innerHTML = PORTAL_NAV.filter(item => !item.desktopOnly).map(item => {
     const active = item.href === current || (item.also || []).includes(current);
     return '<a href="' + item.href + '"' + (item.external ? ' target="_blank" rel="noopener"' : '') +
-      (item.id === 'staff-nav-link' ? ' data-staff-nav="1"' : '') +
-      ' class="portal-mobile-link' + (active ? ' active' : '') + '">' + item.label + '</a>';
+      (item.id === 'staff-nav-link' ? ' data-staff-nav="1"' : '') + (item.id === 'attendance-nav-link' ? ' data-attendance-nav="1"' : '') +
+      ' class="portal-mobile-link' + (active ? ' active' : '') + '"' + (item.hidden ? ' style="display:none"' : '') + '>' + item.label + '</a>';
   }).join('');
   header.appendChild(menu);
 
@@ -536,12 +548,26 @@ function canOpenAdmin(user) {
 function showPortalAdminLink(user) {
   const link = document.getElementById('admin-nav-link');
   if (link && canOpenAdmin(user)) link.style.display = '';
+  const attAdmin = document.getElementById('attendance-admin-link');
+  if (attAdmin && ((user && user.roles) || []).includes('Portal.Admin')) attAdmin.style.display = ''; // 公休希望の管理画面は Portal.Admin のみ(サーバーも強制)
+  showAttendanceLinks();
   // 「スタッフ予定」メニューは、ご自身の会社のページを開く(@yumesumika.com→ゆめすみか、それ以外→吉村一建設)
   const staffHref = String(user.email || '').toLowerCase().endsWith('@yumesumika.com')
     ? 'yumesumika-schedule.html' : 'yoshimuraichi-schedule.html';
   const staffLink = document.getElementById('staff-nav-link');
   if (staffLink) staffLink.href = staffHref;
   document.querySelectorAll('[data-staff-nav]').forEach(a => { a.href = staffHref; }); // スマホのメニューの「スタッフ予定」も同じ
+}
+
+/** メニュー「出勤関連」は、当面、総務部(MS365グループ soumu@yoshimuraichi.com)のメンバーにだけ表示する(2026-12-22・ユーザー指示)。
+    表示だけの制御で、画面の中身はサーバー側の認可(管理画面は Portal.Admin)で守られる。グループを取得できないときは出さない。devモードは常に表示 */
+const ATTENDANCE_NAV_GROUP = 'soumu@yoshimuraichi.com';
+async function showAttendanceLinks() {
+  const els = [...document.querySelectorAll('#attendance-nav-link, [data-attendance-nav]')];
+  if (!els.length) return;
+  let ok = Auth.mode !== 'entra';
+  if (!ok) ok = (await fetchMyGroupMails()).has(ATTENDANCE_NAV_GROUP);
+  if (ok) els.forEach(a => { a.style.display = ''; });
 }
 
 setupPortalHeader();
