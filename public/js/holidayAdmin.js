@@ -4,7 +4,7 @@
 
 const haEl = id => document.getElementById(id);
 const HA_WD = ['日', '月', '火', '水', '木', '金', '土'];
-let haCalLast = '', haQuota = [], haStart = '2027-01', haTargets = [], haMonth = '', haB = null, haBSel = new Set();
+let haExclude = [], haAExclude = [], haCalLast = '', haQuota = [], haStart = '2027-01', haTargets = [], haMonth = '', haB = null, haBSel = new Set();
 
 // 対象グループ: 不動産部とゆめすみか(t-koiはサーバー側で対象外にする)
 const HA_GROUPS = () => [
@@ -82,6 +82,7 @@ async function haImport() {
         for (const u of await haFetchGroupUsers(g)) {
           const email = String(u.mail || '').trim().toLowerCase();
           if (!email || u.accountEnabled === false || byEmail.has(email)) continue;
+          if (haExclude.includes(email) || haAExclude.includes(email)) continue; // 対象外の人は、従業員IDが未登録でも取り込みを止めない
           const name = fullNameOf(u.surname, u.givenName, u.displayName) || email;
           if (!String(u.employeeId || '').trim()) { noId.push(name); continue; }
           byEmail.set(email, { employee_id: String(u.employeeId).trim(), email, name, dept: g.dept });
@@ -132,6 +133,7 @@ async function haImportB() {
         for (const u of await haFetchGroupUsers(g)) {
           const email = String(u.mail || '').trim().toLowerCase();
           if (!email || u.accountEnabled === false) continue;
+          if (haExclude.includes(email)) continue; // 対象外の人は、従業員IDが未登録でも取り込みを止めない
           const prev = byEmail.get(email);
           if (prev && prev.company === 'laim') continue; // 来夢エンジニアのグループに入っている人は、来夢用に出す
           const name = fullNameOf(u.surname, u.givenName, u.displayName) || email;
@@ -346,7 +348,7 @@ async function haLoadOverview() {
 
 async function haLoadAll() {
   const [q, t] = await Promise.all([api('/api/admin/holiday/quota'), api('/api/admin/holiday/targets')]);
-  haQuota = q.rows; haStart = q.startMonth; haCalLast = q.calendarLastMonth || ''; haTargets = t.rows;
+  haQuota = q.rows; haStart = q.startMonth; haCalLast = q.calendarLastMonth || ''; haTargets = t.rows; haExclude = t.exclude || []; haAExclude = t.aExclude || [];
   if (!haMonth) {
     const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7); // 日本時間の月
     haMonth = haMonths().find(m => m >= today) || haStart;

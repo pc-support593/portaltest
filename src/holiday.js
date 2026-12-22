@@ -404,7 +404,8 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   app.get('/api/admin/holiday/targets', (req, res) => {
     if (!requireAdmin(req, res)) return;
     res.set('Cache-Control', 'no-store');
-    res.json({ rows: db.prepare('SELECT employee_id, email, name, dept, synced_at FROM holiday_targets ORDER BY dept, name').all() });
+    // exclude=AもBも対象外の人、aExclude=Aだけ対象外の人。画面は、取り込みのとき従業員IDの有無を見る前にこの人たちを飛ばす(対象外の人のIDが未登録でも取り込めるように)
+    res.json({ rows: db.prepare('SELECT employee_id, email, name, dept, synced_at FROM holiday_targets ORDER BY dept, name').all(), exclude: [...EXCLUDE_EMAILS], aExclude: [...A_EXCLUDE_EMAILS] });
   });
 }
 
