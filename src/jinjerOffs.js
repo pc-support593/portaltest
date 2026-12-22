@@ -11,7 +11,7 @@
 // 休暇の理由・休暇名(年次有休など)は保存も表示もしない(ユーザー指示。氏名のみ)。取り込みは jinjerAttendance と同様、失敗しても例外を投げない(→ E001)。
 'use strict';
 
-const { jstNow, isConfigured, authedFetch } = require('./jinjerClient');
+const { jstNow, isConfigured, authedFetch, isJinjerExcluded } = require('./jinjerClient');
 const { spanLabel, statusOf } = require('./jinjerDayOffs');
 const { resolveEmployees, MONTH_WAIT_CODE, MONTH_WAIT_MESSAGE } = require('./jinjerAttendance');
 
@@ -196,7 +196,7 @@ function getToday(db) {
   const { date } = jstNow();
   const offs = db.prepare(
     'SELECT email, name, kind, label, status FROM attendance_offs WHERE date = ? ORDER BY name' // 社員番号は画面で使わないため返さない
-  ).all(date);
+  ).all(date).filter(r => !isJinjerExcluded(r.email));
   const st = db.prepare('SELECT target_date, ok, message, run_at, ok_date FROM attendance_offs_sync WHERE id = 1').get() || null;
   return {
     offs,

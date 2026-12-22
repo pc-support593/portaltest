@@ -123,4 +123,8 @@ async function authedFetch(path, { signal } = {}) {
   }, signal);
 }
 
-module.exports = { tuning, BASE, jstNow, isConfigured, jinjerFetch, getToken, authedFetch };
+// jinjerの情報(出勤状況・今日の休み・月間の休み表)に出さない人(メールアドレス。小文字。2026-12-22・ユーザー指示)
+const JINJER_EXCLUDE_EMAILS = new Set(['t-koi@yoshimuraichi.com']);
+const isJinjerExcluded = email => JINJER_EXCLUDE_EMAILS.has(String(email || '').trim().toLowerCase());
+
+module.exports = { JINJER_EXCLUDE_EMAILS, isJinjerExcluded, tuning, BASE, jstNow, isConfigured, jinjerFetch, getToken, authedFetch };

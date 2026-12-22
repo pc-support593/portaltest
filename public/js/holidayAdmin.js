@@ -6,7 +6,7 @@ const haEl = id => document.getElementById(id);
 const HA_WD = ['日', '月', '火', '水', '木', '金', '土'];
 let haCalLast = '', haQuota = [], haStart = '2027-01', haTargets = [], haMonth = '', haB = null, haBSel = new Set();
 
-// 対象グループ: 不動産部とゆめすみか(kotaniはサーバー側で対象外にする)
+// 対象グループ: 不動産部とゆめすみか(t-koiはサーバー側で対象外にする)
 const HA_GROUPS = () => [
   { dept: '不動産部', groupMail: 'fudosan@yoshimuraichi.com' },
   ...YUMESUMIKA_GROUPS.map(g => ({ dept: 'ゆめすみか', groupMail: g.groupMail }))
@@ -74,7 +74,7 @@ async function haImport() {
       members = [ // devモード(Graphなし)の動作確認用サンプル
         { employee_id: '9001', email: 'm-sato@yoshimuraichi.com', name: '佐藤 美咲', dept: '不動産部' },
         { employee_id: '9002', email: 'dev2@yumesumika.com', name: '開発 太郎', dept: 'ゆめすみか' },
-        { employee_id: '9003', email: 'kotani@yoshimuraichi.com', name: '小谷 例外', dept: '不動産部' }
+        { employee_id: '9003', email: 't-koi@yoshimuraichi.com', name: '小谷 例外', dept: '不動産部' }
       ];
     } else {
       const byEmail = new Map(), noId = [];
@@ -370,7 +370,7 @@ function haRender() {
       <div class="ha-cols">
         <section class="ha-s1" style="${sec}">
           <h2 style="${h2}">① 対象者(Aグループ: 不動産部・ゆめすみか)</h2>
-          <p style="${p}">不動産部・ゆめすみかのMS365グループのメンバーを、従業員ID付きで登録します(kotani@yoshimuraichi.com は対象外)。人の入れ替わりがあったら、もう一度押してください。</p>
+          <p style="${p}">不動産部・ゆめすみかのMS365グループのメンバーを、従業員ID付きで登録します(t-koi@yoshimuraichi.com は対象外)。人の入れ替わりがあったら、もう一度押してください。</p>
           <p style="${p}">登録済み: <b>${haTargets.length}人</b>${kindText}</p>
           <button id="ha-import" type="button" style="${btn}">MS365グループから対象者を取り込む</button>
           <p id="ha-import-msg" style="margin:8px 0 0;font-size:12px;min-height:16px"></p>

@@ -251,6 +251,20 @@ const { check, done } = makeChecker('jinjer');
     const sp = await offs.sync(mem);
     check('休みの取り込み: 総数より少ないときは、部分取得を成功扱いにせず、前回の休みは変えない', sp.ok === false && sp.message.includes('全件') && JSON.stringify(offs.getToday(mem).offs) === beforeNames, JSON.stringify(sp));
     fixtures = null;
+    { // jinjerの情報に出さない人(t-koi。2026-12-22・ユーザー指示)。kotani@ は通常どおり
+      const { DatabaseSync } = require('node:sqlite');
+      const att = require(path.join(ROOT, 'src/jinjerAttendance'));
+      const cl = require(path.join(ROOT, 'src/jinjerClient'));
+      check('除外: t-koi は大文字小文字・空白を問わず除外、kotani@ は除外しない', cl.isJinjerExcluded(' T-Koi@yoshimuraichi.com ') && !cl.isJinjerExcluded('kotani@yoshimuraichi.com') && !cl.isJinjerExcluded(''));
+      const m2 = new DatabaseSync(':memory:');
+      m2.exec('CREATE TABLE attendance_today (date TEXT, employee_id TEXT, email TEXT, name TEXT, attended TEXT, left_at TEXT, synced_at TEXT); CREATE TABLE attendance_sync (id INTEGER PRIMARY KEY, target_date TEXT, ok INTEGER, message TEXT, run_at TEXT, ok_date TEXT)');
+      const today = att.getToday(m2).date;
+      const ins = m2.prepare('INSERT INTO attendance_today VALUES (?, ?, ?, ?, ?, ?, ?)');
+      ins.run(today, '1', 't-koi@yoshimuraichi.com', '除外 太郎', '09:00', '', 'x');
+      ins.run(today, '2', 'kotani@yoshimuraichi.com', '小谷 次郎', '09:00', '', 'x');
+      check('除外: 出勤状況に t-koi は出ず、kotani@ は出る', JSON.stringify(att.getToday(m2).items.map(r => r.email)) === JSON.stringify(['kotani@yoshimuraichi.com']));
+      m2.close();
+    }
   } finally {
     console.warn = warn;
     server.close();

@@ -7,7 +7,7 @@
 // jinjerは「今月」をUTCで判定するため、毎月1日の日本時間9時前は取得できない(400 E400QP0017)。来月分は取得できない。
 'use strict';
 
-const { jstNow, isConfigured } = require('./jinjerClient');
+const { jstNow, isConfigured, isJinjerExcluded } = require('./jinjerClient');
 const { computeOffs, fetchAllPages, workRowsOf } = require('./jinjerOffs');
 const { resolveEmployees, MONTH_WAIT_CODE, MONTH_WAIT_MESSAGE } = require('./jinjerAttendance');
 
@@ -75,6 +75,7 @@ async function build(month) {
   const people = [];
   for (const id of ids) {
     const e = emps.get(id) || {};
+    if (isJinjerExcluded(e.email)) continue; // 出さない人(jinjerClient の除外リスト)
     if (!e.name && !e.email) continue; // jinjerに見つからない人(削除済みなど)は出さない
     people.push({ email: e.email || '', name: e.name || '', cells: cells.get(id) || {} }); // 社員番号は画面で使わないため返さない
   }

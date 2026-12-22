@@ -7,7 +7,7 @@
 // 毎日リセット(ユーザー指示): 表示は「本日(日本時間)の分」だけ。前日以前の行は取り込み・定期確認のたびに削除する(履歴は持たない)。
 'use strict';
 
-const { jstNow, isConfigured, authedFetch } = require('./jinjerClient');
+const { jstNow, isConfigured, authedFetch, isJinjerExcluded } = require('./jinjerClient');
 
 const MAX_PAGES = 100;               // 暴走防止(20人×100=2,000人)
 const DEADLINE_MS = 2 * 60 * 1000;   // 1回の取り込み全体の上限時間(超えたら通信ごと中断して失敗扱い。長引いて次の取り込みと重ならないよう短め)
@@ -208,7 +208,7 @@ function getToday(db, now = new Date()) {
   const date = nowJst.date;
   const items = db.prepare(
     'SELECT email, name, attended, left_at FROM attendance_today WHERE date = ? ORDER BY name' // 社員番号は画面で使わないため返さない
-  ).all(date).map(r => (isFutureTime(r.left_at, nowJst) ? { ...r, left_at: '' } : r));
+  ).all(date).filter(r => !isJinjerExcluded(r.email)).map(r => (isFutureTime(r.left_at, nowJst) ? { ...r, left_at: '' } : r));
   const st = db.prepare('SELECT target_date, ok, message, run_at, ok_date FROM attendance_sync WHERE id = 1').get() || null;
   return {
     date,

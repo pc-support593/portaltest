@@ -8,7 +8,7 @@
 'use strict';
 
 const START_MONTH = '2027-01';                 // この月より前は扱わない(ユーザー指示)
-const EXCLUDE_EMAILS = new Set(['kotani@yoshimuraichi.com']); // 対象外(ユーザー指示)
+const EXCLUDE_EMAILS = new Set(['t-koi@yoshimuraichi.com']); // 対象外(ユーザー指示 2026-12-22。kotani@ は同日に通常の扱いへ戻した)
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_TARGETS = 500;
@@ -143,6 +143,11 @@ const EXPORT_KINDS = { yumesumika: 'ゆめすみか', yoshimura: '吉村一建�
 const B_COMPANIES = new Set(['yoshimura', 'laim']);
 
 function register(app, db, { me, requireAdmin, jstNow, httpError }) {
+  // 対象外にした人が、前に取り込んだ名簿に残っていれば外す(再取り込みを待たずに一覧・CSVから消す。何度走らせても同じ結果)
+  for (const em of EXCLUDE_EMAILS) {
+    db.prepare('DELETE FROM holiday_targets WHERE lower(email) = ?').run(em);
+    db.prepare('DELETE FROM holiday_b_members WHERE lower(email) = ?').run(em);
+  }
   const nowIso = () => new Date().toISOString();
   const emailOf = req => String(me(req).email || '').trim().toLowerCase();
   const targetByEmail = email => (email ? db.prepare('SELECT employee_id, email, name, dept FROM holiday_targets WHERE email = ?').get(email) : undefined);
