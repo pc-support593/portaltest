@@ -41,14 +41,18 @@ function lockReasonOf(quota, month, today) {
   return '';
 }
 
-/** 本人が見られる月の範囲: 今月の前後2か月(2026-12-22・ユーザー指示)。START_MONTH より前は含めない。純粋な関数 */
+// 本人(メンバー)の画面で見られる・申請できる最初の月(2026-12-22・ユーザー指示: 2027年4月から)。管理者の設定・CSVは START_MONTH(2027-01)から
+// テストでは環境変数 HOLIDAY_MEMBER_START で変える(本番は設定しない=既定のまま)
+const MEMBER_START_MONTH = /^\d{4}-\d{2}$/.test(process.env.HOLIDAY_MEMBER_START || '') ? process.env.HOLIDAY_MEMBER_START : '2027-04';
+
+/** 本人が見られる月の範囲: 今月の前後2か月(2026-12-22・ユーザー指示)。MEMBER_START_MONTH より前は含めない。純粋な関数 */
 function viewMonthsOf(today) {
   const [y, m] = today.slice(0, 7).split('-').map(Number);
   const out = [];
   for (let i = -2; i <= 2; i++) {
     const d = new Date(Date.UTC(y, m - 1 + i, 1));
     const mm = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
-    if (mm >= START_MONTH) out.push(mm);
+    if (mm >= MEMBER_START_MONTH && mm >= START_MONTH) out.push(mm);
   }
   return out;
 }
@@ -420,4 +424,4 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   });
 }
 
-module.exports = { A_EXCLUDE_EMAILS, sundaysOf, bDatesOf, encodeSjis, viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };
+module.exports = { A_EXCLUDE_EMAILS, sundaysOf, bDatesOf, encodeSjis, viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, MEMBER_START_MONTH, EXCLUDE_EMAILS };

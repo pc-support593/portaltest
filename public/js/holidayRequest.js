@@ -35,7 +35,7 @@ function hrRender() {
   }
   if (!state.month) {
     hrEl('hr-title').textContent = '公休希望の申請';
-    body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">申請できる月がまだ登録されていません。</p>';
+    body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">公休希望の申請は、2027年4月分から始まります。申請できる月になったら、この画面に出ます。</p>';
     return;
   }
   const [y, m] = state.month.split('-').map(Number);
