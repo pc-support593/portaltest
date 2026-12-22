@@ -11,6 +11,26 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/portal.css">
+<style>
+/* 画面の幅の設計: 内容の幅は最大1500px。①②③は2列(左=①③、右=②)(各列は内容に合う幅)、③の一覧(日付31列)は横いっぱい。1000px以下は1列 */
+.ha-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"a b" "c b";grid-template-rows:auto 1fr;gap:14px;align-items:start}
+.ha-s1{grid-area:a}.ha-s2{grid-area:b}.ha-s3{grid-area:c}
+.ha-qhead,.ha-qrow{display:grid;grid-template-columns:88px 120px 180px 72px;gap:8px;align-items:center;justify-content:start}
+.ha-qhead{font-size:11px;color:#8a99a8;padding-bottom:4px;border-bottom:1px solid #eef2f6;margin-bottom:4px}
+.ha-qrow{padding:3px 0}
+.ha-qrow input{width:100%;box-sizing:border-box}
+.ha-qrow .ha-q-days{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.ha-qrow .ha-q-days input{width:72px}
+.ha-csvbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ha-note{margin:10px 0;padding:8px 12px;background:#f6f9fc;border-left:3px solid #2e6fc0;border-radius:4px;font-size:12px;color:#4a5b6c;line-height:1.8}
+.ha-note b{color:#1e3a5f}
+@media (max-width:1000px){.ha-cols{grid-template-columns:minmax(0,1fr);grid-template-areas:"a" "b" "c";grid-template-rows:auto}}
+@media (max-width:760px){
+  .ha-qhead{display:none}
+  .ha-qrow{grid-template-columns:64px minmax(0,1fr) 64px;grid-template-areas:"m d s" ". l l";row-gap:4px;padding:6px 0;border-bottom:1px solid #f2f5f9}
+  .ha-qrow .m{grid-area:m}.ha-qrow .d{grid-area:d}.ha-qrow .l{grid-area:l}.ha-qrow .s{grid-area:s}
+}
+</style>
 </head>
 <body>
 <div style="min-height:100vh;display:flex;flex-direction:column">
