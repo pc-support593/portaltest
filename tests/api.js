@@ -385,6 +385,19 @@ const files = {
   check('公休B: ゆめすみか用=ゆめすみかのAだけ・不正なkindは400', hb_m.csv.includes('開発 太郎,9002,') && !hb_m.csv.includes('吉村 太郎') && (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=zzz')).status === 400);
   const hb_o = (await json('GET', '/api/admin/holiday/b?month=2027-01')).data;
   check('公休B: 一覧(日・人数・班未設定)', hb_o.days.join() === '2027-01-01,2027-01-11' && hb_o.members.length === 2 && hb_o.noTeam === 1, JSON.stringify(hb_o));
+  // 班の振替休日(年間カレンダーの shift_off)は、その班の人だけ「所」。祝日など・お盆・年末年始(holiday・holiday_1)は管理画面に渡す(2026-12-22・ユーザー指示)
+  // 出勤番の土曜日は、その班だけが出勤し、ほかの班は「所」(2026-12-22・ユーザー指示)。2027-01 の土曜日=2,9,16,23,30
+  await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-01-01,sunday_off,,holiday,元日\n2027-01-02,sunday_off,,holiday_1,年始休み\n2027-01-09,sunday_off,A,shift_work,Ａ班出勤\n2027-01-10,sunday_off,A,shift_work,出勤番\n2027-01-13,sunday_off,A,shift_off,振替休日\n2027-01-16,sunday_off,B,shift_work,Ｂ班出勤\n2027-01-20,sunday_off,B,shift_off,振替休日\n2027-01-24,sunday_off,B,shift_work,出勤番\n2027-01-27,wednesday_off,A,shift_off,振替休日\n2027-01-30,wednesday_off,C,shift_work,水曜側の出勤' });
+  const hb_y2 = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yoshimura')).data;
+  check('公休B: 班Aの人=班Aの振替休日(13日)と、班Bが出勤番の土曜(16日)も「所」。自分の班の出勤番の土曜(9日)・班Bの振替休日(20日)・出勤番の無い土曜(23日)・水曜定休側(27日・30日)は入らない', hb_row(hb_y2.csv, '吉村 太郎') === '1,3,11,13,16,17,24,31', hb_y2.csv);
+  const hb_l2 = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=laim')).data;
+  check('公休B: 班未設定の人=振替休日は入らず、日曜すべて+出勤番の土曜すべて(9日・16日)+祝日', hb_row(hb_l2.csv, '来夢 花子') === '1,3,9,10,11,16,17,24,31', hb_l2.csv);
+  check('公休B: bDatesOf(純粋な関数)=出勤番の土曜は自分の班の日だけ除く', JSON.stringify(hl_H.bDatesOf('2027-04', new Set(['2027-04-03']), [], new Set(['2027-04-02']), new Set(['2027-04-03', '2027-04-17']))) === JSON.stringify(['2027-04-02', '2027-04-04', '2027-04-11', '2027-04-17', '2027-04-18', '2027-04-25']));
+  const hb_o2 = (await json('GET', '/api/admin/holiday/b?month=2027-01')).data;
+  check('公休B: 一覧に年間カレンダーの祝日など・お盆・年末年始(日曜定休側)を名前つきで返す', JSON.stringify(hb_o2.calendarDays) === JSON.stringify([{ date: '2027-01-01', type: 'holiday', label: '元日' }, { date: '2027-01-02', type: 'holiday_1', label: '年始休み' }]) && hb_o2.days.join() === '2027-01-01,2027-01-11', JSON.stringify(hb_o2.calendarDays));
+  await json('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-02-11,sunday_off,,holiday,建国記念の日\n2027-02-12,sunday_off,A,holiday,A班だけの休み' });
+  check('公休B: 班つきの休みの行は calendarDays に入れない(全員分の事前選択にしない)', JSON.stringify((await json('GET', '/api/admin/holiday/b?month=2027-02')).data.calendarDays.map(c => c.date)) === JSON.stringify(['2027-02-11']));
+  check('公休B: 年間カレンダーの休みが無い月は calendarDays が空', ((await json('GET', '/api/admin/holiday/b?month=2027-03')).data.calendarDays || null).length === 0);
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '2026-01-01' });
   check('公休: 締め切りを過ぎると本人は変更できない(409)・画面データも変更不可。管理者の一覧は見られる', (await json('PUT', '/api/holiday/me', { month: '2027-01', dates: ['2027-01-21'] })).status === 409 && (await json('GET', '/api/holiday/me?month=2027-01')).data.locked === true && (await json('GET', '/api/admin/holiday/overview?month=2027-01')).status === 200);
   await json('PUT', '/api/admin/holiday/quota', { month: '2027-01', days: 3, deadline: '' });

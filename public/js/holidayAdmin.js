@@ -152,29 +152,50 @@ async function haImportB() {
   } finally { btn.disabled = false; }
 }
 
+// 年間カレンダーの祝日など・お盆・年末年始(2026-12-22・ユーザー指示)。まだ保存していない月(「所」の日が0日)は、最初から選択済みにする。
+// 登録は今までどおり管理者が「保存」を押したとき(選択済みにしただけでは登録されない)。保存済みの月は保存した内容のまま
+let haBPreset = false;
+let haBDirty = false; // 管理者が③の日を押して選び直したか(月を切り替える前の確認に使う)
 async function haLoadB() {
   haB = await api(`/api/admin/holiday/b?month=${encodeURIComponent(haMonth)}`);
-  haBSel = new Set(haB.days);
+  haBDirty = false;
+  const cal = (haB.calendarDays || []).map(c => c.date);
+  haBPreset = !haB.days.length && cal.length > 0;
+  haBSel = new Set(haBPreset ? cal : haB.days);
+}
+
+/** 年間カレンダーの休み(この月の分)を選択に足す(保存は「保存」ボタンで) */
+function haAddCalendarDays() {
+  (haB && haB.calendarDays || []).forEach(c => haBSel.add(c.date));
+  haRenderB();
 }
 
 async function haSaveBDays() {
-  const msg = haEl('ha-b-days-msg');
+  // 文言は描き直した後に出す(カレンダーと同じ枠の中にあるため、先に出すと描き直しで消える)
+  const show = (color, text) => { const msg = haEl('ha-b-days-msg'); if (msg) { msg.style.color = color; msg.textContent = text; } };
+  let r;
   try {
-    const r = await api('/api/admin/holiday/b-days', { method: 'PUT', body: { month: haMonth, dates: [...haBSel].sort() } });
-    msg.style.color = '#1f7a4d';
-    msg.textContent = `${haMonth} の「所」の日を ${r.count}日 保存しました`;
-    await haLoadB();
-    haRenderB();
+    r = await api('/api/admin/holiday/b-days', { method: 'PUT', body: { month: haMonth, dates: [...haBSel].sort() } });
   } catch (e) {
-    msg.style.color = '#c05a5a';
-    msg.textContent = `保存できませんでした: ${e.message || e}`;
+    show('#c05a5a', `保存できませんでした: ${e.message || e}`);
+    return;
+  }
+  // 保存はできている。表示の読み直しに失敗しても「保存できませんでした」とは出さない(2026-12-22 レビュー指摘8)
+  try {
+    await haLoadB();
+    if (!r.count) haBSel = new Set(); // 0日で保存した直後は、年間カレンダーの日を選び直さない(開き直すと、未保存の月として選択済みに戻る)
+    haBPreset = false;
+    haRenderB();
+    show('#1f7a4d', `${haMonth} の「所」の日を ${r.count}日 保存しました`);
+  } catch (e) {
+    show('#b26a00', `${haMonth} の「所」の日を ${r.count}日 保存しました(表示の更新に失敗しました。画面を再読み込みしてください)`);
   }
 }
 
 function haBInfoHtml() {
   if (!haB) return '';
   const cnt = c => haB.members.filter(x => x.company === c).length;
-  return `<p style="margin:10px 0 0;font-size:12px;color:#4a5b6c;line-height:1.7">登録済み: 吉村一建設 <b>${cnt('yoshimura')}人</b>、来夢エンジニア <b>${cnt('laim')}人</b>${haB.noTeam ? `<br><span style="color:#b26a00">班が未設定 ${haB.noTeam}人(日曜日をすべて「所」にします。当番表で班を設定してください)</span>` : ''}</p>`;
+  return `<p style="margin:10px 0 0;font-size:12px;color:#4a5b6c;line-height:1.7">登録済み: 吉村一建設 <b>${cnt('yoshimura')}人</b>、来夢エンジニア <b>${cnt('laim')}人</b>${haB.noTeam ? `<br><span style="color:#b26a00">班が未設定 ${haB.noTeam}人(日曜日と、出勤番がある土曜日をすべて「所」にします。当番表で班を設定してください)</span>` : ''}</p>`;
 }
 
 function haBHtml() {
@@ -182,18 +203,34 @@ function haBHtml() {
   const [y, m] = haMonth.split('-').map(Number);
   const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  // 年間カレンダーの休みの名前(同じ日に複数あれば「・」でつなぐ)。holiday=祝日など(赤)・holiday_1=お盆・年末年始(オレンジ)
+  const calByDate = new Map();
+  (haB.calendarDays || []).forEach(c => {
+    const cur = calByDate.get(c.date);
+    calByDate.set(c.date, { label: cur ? [cur.label, c.label].filter(Boolean).join('・') : c.label, type: cur && cur.type === 'holiday_1' ? cur.type : c.type });
+  });
   const cells = Array(first).fill('<div></div>');
   for (let d = 1; d <= n; d++) {
     const date = `${haMonth}-${String(d).padStart(2, '0')}`;
     const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
     const on = haBSel.has(date);
     const c = on ? '#ffffff' : wd === 0 ? '#c05a5a' : wd === 6 ? '#2e6fc0' : '#1e3a5f';
-    cells.push(`<button type="button" data-b-day="${date}" style="border:1px solid ${on ? '#d64545' : '#dfe8f0'};background:${on ? '#d64545' : '#ffffff'};color:${c};border-radius:8px;padding:8px 0;font-size:13px;font-family:inherit;cursor:pointer;font-weight:${on ? 700 : 500}">${d}</button>`);
+    const cal = calByDate.get(date);
+    const calColor = on ? '#ffffff' : cal && cal.type === 'holiday_1' ? '#d9822b' : '#c05a5a';
+    const calHtml = cal ? `<span class="ha-cal-label" style="display:block;font-size:9px;line-height:1.2;font-weight:500;color:${calColor};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px">${esc(cal.label || '休日')}</span>` : '';
+    cells.push(`<button type="button" data-b-day="${date}"${cal ? ` data-cal-day="1" title="${esc(cal.label || '休日')}(年間カレンダー)"` : ''} style="border:1px solid ${on ? '#d64545' : cal ? '#f0c9c9' : '#dfe8f0'};background:${on ? '#d64545' : '#ffffff'};color:${c};border-radius:8px;padding:${cal ? '4px 0 3px' : '8px 0'};font-size:13px;font-family:inherit;cursor:pointer;font-weight:${on ? 700 : 500};min-width:0">${d}${calHtml}</button>`);
   }
   const head = HA_WD.map((w, i) => `<div style="text-align:center;font-size:11px;color:${i === 0 ? '#c05a5a' : i === 6 ? '#2e6fc0' : '#6b7d8f'}">${w}</div>`).join('');
-  return `<p style="margin:0 0 8px;font-size:12px;color:#4a5b6c;line-height:1.7">日付を押すと、その日が全員の「所」になります(赤=選択中)。日曜日は、班の出勤番の日を除いて自動で「所」になるので、選ばなくてかまいません。</p>
+  const hasCal = calByDate.size > 0;
+  // 選んだ日が保存済みの内容と違う間は、案内を出す(保存するまでCSVにも人数にも入らない。2026-12-22 レビュー指摘1・2)
+  const noteStyle = 'margin:0 0 8px;font-size:12px;color:#b26a00;line-height:1.7;font-weight:600';
+  const preset = haBPreset && haBUnsaved()
+    ? `<p id="ha-b-preset" style="${noteStyle}">この月は「所」の日が登録されていません(まだ保存していない、または0日で保存した月です)。年間カレンダーの祝日・お盆・年末年始を選択済みにしています。内容を確かめて「この月の「所」の日を保存」を押すと登録されます(保存するまでCSVには入りません)。</p>`
+    : haBUnsaved() ? `<p id="ha-b-unsaved" style="${noteStyle}">選んだ日は、まだ保存されていません。「この月の「所」の日を保存」を押すと登録されます(保存するまでCSVには入りません)。</p>` : '';
+  return `<p style="margin:0 0 8px;font-size:12px;color:#4a5b6c;line-height:1.7">日付を押すと、その日が全員の「所」になります(赤=選択中)。日曜日は、班の出勤番の日を除いて自動で「所」になるので、選ばなくてかまいません。年間カレンダーで班の出勤番がある土曜日は、その班以外の人が自動で「所」になります。班の振替休日(年間カレンダー)も、その班の人だけ自動で「所」になります。${hasCal ? '日付の下の名前は、年間カレンダーの祝日・お盆・年末年始です。' : ''}</p>
+    ${preset}
     <div style="display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:4px;max-width:340px">${head}${cells.join('')}</div>
-    <div style="margin-top:8px"><button id="ha-b-days-save" type="button" style="border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:6px 14px;font-size:13px;font-family:inherit;cursor:pointer;color:#1e5fa8;font-weight:600">この月の「所」の日を保存</button><span id="ha-b-days-msg" style="margin-left:10px;font-size:12px"></span></div>`;
+    <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button id="ha-b-days-save" type="button" style="border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:6px 14px;font-size:13px;font-family:inherit;cursor:pointer;color:#1e5fa8;font-weight:600">この月の「所」の日を保存</button>${hasCal ? '<button id="ha-b-days-cal" type="button" style="border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:6px 14px;font-size:13px;font-family:inherit;cursor:pointer;color:#4a5b6c">年間カレンダーの休みを選ぶ</button>' : ''}<span id="ha-b-days-msg" style="font-size:12px"></span></div>`;
 }
 
 function haRenderB() {
@@ -220,7 +257,15 @@ async function haSaveQuota(month) {
   }
 }
 
+/** ③の「所」の選択が、保存済みの内容と違うか(画面で選んだだけでは、CSVにも人数にも入らない) */
+function haBUnsaved() {
+  return !!haB && [...haBSel].sort().join() !== [...haB.days].sort().join();
+}
+
 async function haDownload(kind) {
+  // Bグループが入るCSV(吉村一建設用・来夢エンジニア用)は、保存済みの「所」の日で作る。未保存の選択があれば確かめる(2026-12-22 レビュー指摘1)
+  if ((kind === 'yoshimura' || kind === 'laim') && haBUnsaved()
+    && !confirm(`③ の「所」の日が保存されていません(画面で選んでいるだけです)。\nCSVは保存済みの内容(${haB.days.length}日)で作ります。よろしいですか?\n(選んだ日を入れるには、先に「この月の「所」の日を保存」を押してください)`)) return;
   try {
     const r = await api(`/api/admin/holiday/export?month=${encodeURIComponent(haMonth)}${kind ? '&kind=' + kind : ''}`);
     // jinjerのテンプレートと同じ Shift_JIS(BOMなし)で渡す(サーバーが変換済み)
@@ -300,7 +345,7 @@ function haRender() {
         <h2 style="${h2}">③ Bグループ(不動産部・ゆめすみか以外)の「所」</h2>
         <div>
           <div>
-            <p style="${p}">本人の入力は無く、CSVの「所」は、日曜日(その人の班の出勤番の日を除く)と、右のカレンダーで選んだ日(祝日・会社の休み)になります。対象の月は、④ で選んだ月です。</p>
+            <p style="${p}">本人の入力は無く、CSVの「所」は、日曜日と出勤番がある土曜日(どちらもその人の班の出勤番の日を除く)、その人の班の振替休日、右のカレンダーで選んで保存した日(祝日・会社の休み)になります。対象の月は、④ で選んだ月です。</p>
             <button id="ha-b-import" type="button" style="${btn}">MS365グループから名簿を取り込む</button>
             <p id="ha-b-import-msg" style="margin:8px 0 0;font-size:12px;min-height:16px"></p>
             <div id="ha-b-info">${haBInfoHtml()}</div>
@@ -335,7 +380,7 @@ function haRender() {
         </div>
         <div class="ha-note">
           <div>休みの日は「所」、それ以外は空欄。文字コードはShift_JISで、jinjerのCSV登録用テンプレートと同じ並びです。</div>
-          <div><b>ゆめすみか・不動産部</b>: 本人が選んだ日 ／ <b>吉村一建設(不動産部以外)・来夢エンジニア</b>: 日曜日(班の出勤番を除く)+ ③ で選んだ日</div>
+          <div><b>ゆめすみか・不動産部</b>: 本人が選んだ日 ／ <b>吉村一建設(不動産部以外)・来夢エンジニア</b>: 日曜日・出勤番がある土曜日(班の出勤番を除く)+班の振替休日+ ③ で選んで保存した日</div>
         </div>
         <div id="ha-overview">${haOverviewHtml(haOverview)}</div>
       </section>
@@ -356,11 +401,17 @@ function haRender() {
       else if (b.dataset.csv !== undefined) haDownload(b.dataset.csv);
       else if (b.id === 'ha-b-import') haImportB();
       else if (b.id === 'ha-b-days-save') haSaveBDays();
-      else if (b.dataset.bDay) { const d = b.dataset.bDay; if (haBSel.has(d)) haBSel.delete(d); else haBSel.add(d); haRenderB(); }
+      else if (b.id === 'ha-b-days-cal') { haBDirty = true; haAddCalendarDays(); }
+      else if (b.dataset.bDay) { const d = b.dataset.bDay; if (haBSel.has(d)) haBSel.delete(d); else haBSel.add(d); haBDirty = true; haRenderB(); }
       else if (b.dataset.saveQuota) haSaveQuota(b.dataset.saveQuota);
     });
     haEl('ha-body').addEventListener('change', async ev => {
       if (ev.target.id !== 'ha-month') return;
+      // ③で日を選び直して保存していないまま月を変えると、その選択は消える(年間カレンダーの事前選択だけなら、開き直せば同じなので聞かない)
+      if (haBDirty && haBUnsaved() && !confirm('③ で選んだ「所」の日が保存されていません。月を切り替えると、選んだ内容は消えます。よろしいですか?')) {
+        ev.target.value = haMonth;
+        return;
+      }
       haMonth = ev.target.value;
       try { await haLoadOverview(); haEl('ha-overview').innerHTML = haOverviewHtml(haOverview); await haLoadB(); haRenderB(); }
       catch (e) { haEl('ha-overview').innerHTML = `<p style="color:#c05a5a;font-size:13px">読み込みに失敗しました: ${esc(e.message || e)}</p>`; }

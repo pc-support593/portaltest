@@ -506,6 +506,48 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       await br.open(sb.base + '/holiday-admin.html', 390);
       await sleep(900);
       check('公休管理(390px): 横にはみ出さない', await br.evaluate(noOverflow));
+      // Bグループの「所」の日: 年間カレンダー(日曜定休側)の祝日など・お盆・年末年始を、名前つきで表示し、まだ保存していない月は選択済み(2026-12-22・ユーザー指示)
+      await api('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-04-29,sunday_off,,holiday,昭和の日\n2027-04-30,sunday_off,,holiday_1,連休\n2027-04-28,wednesday_off,,holiday,水曜側の休み' });
+      const openB = async () => {
+        await br.open(sb.base + '/holiday-admin.html', 1280);
+        await sleep(900);
+        await br.evaluate("(() => { const s = document.getElementById('ha-month'); s.value = '2027-04'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+        await sleep(900);
+      };
+      const bSel = d => `document.querySelector('[data-b-day="${d}"]').style.backgroundColor === 'rgb(214, 69, 69)'`;
+      await openB();
+      check('公休管理B: 未保存の月は、年間カレンダーの休み(29日・30日)が名前つきで選択済み・未保存の案内が出る(水曜定休側の28日は出ない)', await br.evaluate(`!!document.getElementById('ha-b-preset') && ${bSel('2027-04-29')} && ${bSel('2027-04-30')} && !(${bSel('2027-04-28')}) && /昭和の日/.test(document.querySelector('[data-b-day="2027-04-29"]').textContent) && /連休/.test(document.querySelector('[data-b-day="2027-04-30"]').textContent) && !document.querySelector('[data-b-day="2027-04-28"] .ha-cal-label')`));
+      check('公休管理B: 選択済みにしただけでは登録されない', (await api('GET', '/api/admin/holiday/b?month=2027-04')).days.length === 0);
+      await br.evaluate("document.querySelector('[data-b-day=\"2027-04-30\"]').click()");
+      await br.evaluate("document.getElementById('ha-b-days-save').click()");
+      await sleep(800);
+      check('公休管理B: 外した日を除いて保存できる(案内は消える)', (await api('GET', '/api/admin/holiday/b?month=2027-04')).days.join() === '2027-04-29' && await br.evaluate("!document.getElementById('ha-b-preset')"));
+      await openB();
+      check('公休管理B: 保存済みの月は、保存した内容のまま(年間カレンダーの日を勝手に選ばない)', await br.evaluate(`!document.getElementById('ha-b-preset') && ${bSel('2027-04-29')} && !(${bSel('2027-04-30')})`));
+      await br.evaluate("document.getElementById('ha-b-days-cal').click()");
+      check('公休管理B: 「年間カレンダーの休みを選ぶ」で、年間カレンダーの日を選び直せる', await br.evaluate(`${bSel('2027-04-29')} && ${bSel('2027-04-30')}`));
+      // 未保存の選択があるときは、案内を出し、Bの入るCSV・月の切り替えの前に確かめる(2026-12-22 レビュー指摘1)
+      check('公休管理B: 選び直して保存していない間は「まだ保存されていません」の案内が出る', await br.evaluate("!!document.getElementById('ha-b-unsaved')"));
+      await br.evaluate("window.__confirms = []; window.confirm = m => { window.__confirms.push(m); return false; };");
+      await br.evaluate("document.querySelector('[data-csv=\"yoshimura\"]').click()");
+      check('公休管理B: 未保存のまま吉村一建設用CSVを押すと確認が出る(「キャンセル」でCSVは作らない)', await br.evaluate("window.__confirms.length === 1 && /保存されていません/.test(window.__confirms[0]) && /1日/.test(window.__confirms[0])"));
+      await br.evaluate("(() => { const s = document.getElementById('ha-month'); s.value = '2027-05'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+      await sleep(300);
+      check('公休管理B: 選び直して保存していないまま月を変えようとすると確認が出る(「キャンセル」で月は変わらない)', await br.evaluate(`window.__confirms.length === 2 && document.getElementById('ha-month').value === '2027-04' && ${bSel('2027-04-30')}`));
+      await br.evaluate("document.querySelector('[data-csv=\"yumesumika\"]').click()");
+      check('公休管理B: ゆめすみか用CSV(Bが入らない)では確認を出さない', await br.evaluate('window.__confirms.length === 2'));
+      // 保存のメッセージが描き直しで消えない・0日で保存した直後は選択が空のまま(レビュー指摘2・8)
+      // 押すたびにカレンダーが描き直されるので、選択中の日を1つずつ探し直して外す
+      await br.evaluate("(() => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll('[data-b-day]')].find(x => x.style.backgroundColor === 'rgb(214, 69, 69)'); if (!b) break; b.click(); } })()");
+      await br.evaluate("document.getElementById('ha-b-days-save').click()");
+      await sleep(800);
+      check('公休管理B: 0日で保存すると「0日 保存しました」が残り、選択は空のまま・案内は出ない', await br.evaluate("/0日 保存しました/.test(document.getElementById('ha-b-days-msg').textContent) && !document.querySelector('[data-b-day]').closest('div').querySelector('[style*=\"rgb(214, 69, 69)\"]') && !document.getElementById('ha-b-preset') && !document.getElementById('ha-b-unsaved')") && (await api('GET', '/api/admin/holiday/b?month=2027-04')).days.length === 0);
+      // スマホ幅でも、名前つきの日のカレンダーが横にはみ出さない(レビュー指摘7)
+      await br.open(sb.base + '/holiday-admin.html', 390);
+      await sleep(900);
+      await br.evaluate("(() => { const s = document.getElementById('ha-month'); s.value = '2027-04'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+      await sleep(900);
+      check('公休管理B(390px): 名前つきの日があっても横にはみ出さない', await br.evaluate("!!document.querySelector('.ha-cal-label')") && await br.evaluate(noOverflow));
     }
   } finally {
     await br.close();

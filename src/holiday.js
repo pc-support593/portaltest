@@ -126,11 +126,16 @@ function sundaysOf(month) {
   return out;
 }
 
-/** Bグループの人の「所」の日。日曜日(自分の班の出勤番の日を除く)+管理者が選んだ日(祝日等)。純粋な関数
-    workDates=その人の班が出勤する日(Set。班未設定なら空=日曜はすべて所) */
-function bDatesOf(month, workDates, bDays) {
+/** Bグループの人の「所」の日。日曜日(自分の班の出勤番の日を除く)+出勤番の土曜日(自分の班の日を除く)+管理者が選んだ日(祝日等)+自分の班の振替休日。純粋な関数
+    workDates=その人の班が出勤する日(Set。班未設定なら空=日曜・出勤番の土曜はすべて所)
+    offDates=その人の班の振替休日(Set。年間カレンダーの shift_off。2026-12-22・ユーザー指示で「所」に含める。班未設定なら空)
+    dutySaturdays=年間カレンダーで、どれかの班が出勤番になっている土曜日(Set)。その班だけが出勤し、ほかの班は「所」(2026-12-22・ユーザー指示)。
+                  出勤番の登録が無い土曜日は「所」にしない(今までどおり) */
+function bDatesOf(month, workDates, bDays, offDates = new Set(), dutySaturdays = new Set()) {
   const set = new Set(sundaysOf(month).filter(d => !workDates.has(d)));
+  dutySaturdays.forEach(d => { if (d.startsWith(month + '-') && !workDates.has(d)) set.add(d); });
   bDays.forEach(d => { if (d.startsWith(month + '-')) set.add(d); });
+  offDates.forEach(d => { if (d.startsWith(month + '-')) set.add(d); });
   return [...set].sort();
 }
 
@@ -235,18 +240,25 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     });
   });
 
-  /** Bグループの人の「所」の日を作る(班の出勤番の日を除いた日曜日+管理者が選んだ祝日等)。
-      班=当番表(shift_teams)の日曜定休グループ。出勤番=年間カレンダー(work_calendar)の shift_work */
+  /** Bグループの人の「所」の日を作る(班の出勤番の日を除いた日曜日・出勤番の土曜日+管理者が選んだ祝日等+班の振替休日)。
+      班=当番表(shift_teams)の日曜定休グループ。出勤番・振替休日=年間カレンダー(work_calendar)の shift_work・shift_off */
   function bMembersWithDates(month, company) {
     const members = db.prepare('SELECT employee_id, email, name, company FROM holiday_b_members WHERE company = ? ORDER BY name').all(company);
     const bDays = db.prepare('SELECT date FROM holiday_b_days WHERE date >= ? AND date <= ?').all(`${month}-01`, `${month}-31`).map(r => r.date);
     const team = db.prepare("SELECT team FROM shift_teams WHERE email = ? AND calendar_group = 'sunday_off'");
-    const work = db.prepare("SELECT date FROM work_calendar WHERE calendar_group = 'sunday_off' AND type = 'shift_work' AND team = ? AND date >= ? AND date <= ?");
-    const workByTeam = new Map();
+    const teamDates = db.prepare("SELECT date FROM work_calendar WHERE calendar_group = 'sunday_off' AND type = ? AND team = ? AND date >= ? AND date <= ?");
+    const byTeam = new Map(); // 班 → { work, off }
+    // どれかの班が出勤番の土曜日(その班以外は「所」)。曜日は日付から計算する(日本の暦の日付なので UTC で曜日を見てよい)
+    const dutySaturdays = new Set(db.prepare("SELECT DISTINCT date FROM work_calendar WHERE calendar_group = 'sunday_off' AND type = 'shift_work' AND team != '' AND date >= ? AND date <= ?")
+      .all(`${month}-01`, `${month}-31`).map(r => r.date).filter(d => new Date(d + 'T00:00:00Z').getUTCDay() === 6));
     return members.map(m => {
       const t = (team.get(m.email) || {}).team || '';
-      if (t && !workByTeam.has(t)) workByTeam.set(t, new Set(work.all(t, `${month}-01`, `${month}-31`).map(r => r.date)));
-      return { ...m, team: t, dates: bDatesOf(month, t ? workByTeam.get(t) : new Set(), bDays) };
+      if (t && !byTeam.has(t)) {
+        const of = type => new Set(teamDates.all(type, t, `${month}-01`, `${month}-31`).map(r => r.date));
+        byTeam.set(t, { work: of('shift_work'), off: of('shift_off') });
+      }
+      const td = t ? byTeam.get(t) : { work: new Set(), off: new Set() };
+      return { ...m, team: t, dates: bDatesOf(month, td.work, bDays, td.off, dutySaturdays) };
     });
   }
 
@@ -277,7 +289,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     res.json({ filename: `公休希望_${month}${kind ? '_' + EXPORT_KINDS[kind] : ''}.csv`, csv, csvSjis: enc.bytes.toString('base64'), unmappable: enc.unmappable, count: members.length });
   });
 
-  // ---- Bグループ(不動産部・ゆめすみか以外。本人は入力せず、日曜日(班の出勤番を除く)と管理者が選んだ日が「所」) ----
+  // ---- Bグループ(不動産部・ゆめすみか以外。本人は入力せず、日曜日・出勤番の土曜日(どちらも自分の班の出勤番を除く)・管理者が選んだ日・班の振替休日が「所」) ----
   app.get('/api/admin/holiday/b', (req, res) => {
     if (!requireAdmin(req, res)) return;
     res.set('Cache-Control', 'no-store');
@@ -286,7 +298,11 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     const members = [...bMembersWithDates(month, 'yoshimura'), ...bMembersWithDates(month, 'laim')]
       .map(m => ({ name: m.name, company: m.company, team: m.team, count: m.dates.length }));
     const days = db.prepare('SELECT date FROM holiday_b_days WHERE date >= ? AND date <= ? ORDER BY date').all(`${month}-01`, `${month}-31`).map(r => r.date);
-    res.json({ month, days, members, noTeam: members.filter(m => !m.team).length });
+    // 年間カレンダー(日曜定休側=Bグループ)の祝日など(holiday)・お盆・年末年始(holiday_1)。管理画面が日付の下に名前を出し、
+    // まだ保存していない月は最初から選択済みにする(登録は管理者が「保存」を押したとき。2026-12-22・ユーザー指示)
+    const calendarDays = db.prepare("SELECT date, type, label FROM work_calendar WHERE calendar_group = 'sunday_off' AND type IN ('holiday', 'holiday_1') AND team = '' AND date >= ? AND date <= ? ORDER BY date, id")
+      .all(`${month}-01`, `${month}-31`).map(r => ({ date: r.date, type: r.type, label: r.label || '' }));
+    res.json({ month, days, calendarDays, members, noTeam: members.filter(m => !m.team).length });
   });
 
   /** 「所」を入れる日(祝日等)を、その月の分だけ丸ごと入れ替える */
