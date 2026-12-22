@@ -8,6 +8,9 @@
 'use strict';
 
 const START_MONTH = '2027-01';                 // この月より前は扱わない(ユーザー指示)
+// Aグループ(公休希望を本人が入力する側)だけから外す人。吉村一建設側(Bグループ)になった人(ユーザー指示 2026-12-22)。
+// ゆめすみかのMS365グループにまだ入っていても、Aには入らない(Bの名簿には、吉村一建設のグループに入っていれば入る)
+const A_EXCLUDE_EMAILS = new Set(['kotani@yoshimuraichi.com']);
 const EXCLUDE_EMAILS = new Set(['t-koi@yoshimuraichi.com']); // 対象外(ユーザー指示 2026-12-22。kotani@ は同日に通常の扱いへ戻した)
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -148,6 +151,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     db.prepare('DELETE FROM holiday_targets WHERE lower(email) = ?').run(em);
     db.prepare('DELETE FROM holiday_b_members WHERE lower(email) = ?').run(em);
   }
+  for (const em of A_EXCLUDE_EMAILS) db.prepare('DELETE FROM holiday_targets WHERE lower(email) = ?').run(em);
   const nowIso = () => new Date().toISOString();
   const emailOf = req => String(me(req).email || '').trim().toLowerCase();
   const targetByEmail = email => (email ? db.prepare('SELECT employee_id, email, name, dept FROM holiday_targets WHERE email = ?').get(email) : undefined);
@@ -380,7 +384,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
       const email = String((m && m.email) || '').trim().toLowerCase();
       const id = String((m && m.employee_id) || '').trim();
       if (!email || !email.includes('@')) return res.status(400).json({ error: 'メールアドレスが空の人がいます' });
-      if (EXCLUDE_EMAILS.has(email)) { excluded++; continue; }
+      if (EXCLUDE_EMAILS.has(email) || A_EXCLUDE_EMAILS.has(email)) { excluded++; continue; }
       if (!id || id.length > 32) return res.status(400).json({ error: `従業員IDが空・不正な人がいます(${email})` });
       if (ids.has(id)) return res.status(400).json({ error: `従業員IDが重複しています(${id})` });
       if (mails.has(email)) return res.status(400).json({ error: `メールアドレスが重複しています(${email})` });
@@ -404,4 +408,4 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   });
 }
 
-module.exports = { sundaysOf, bDatesOf, encodeSjis, viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };
+module.exports = { A_EXCLUDE_EMAILS, sundaysOf, bDatesOf, encodeSjis, viewMonthsOf, register, buildCsv, lockReasonOf, normalizeDates, daysInMonth, START_MONTH, EXCLUDE_EMAILS };

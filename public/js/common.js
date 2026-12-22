@@ -627,7 +627,7 @@ function compareMembersByRank(a, b) {
     文字コード順にしかならず正しい五十音順にできない(実際に検証済み: 「友藤/東/森本/千葉/巽/
     森下/小谷」を日本語ロケールでソートすると本来の読み順と一致しなかった)ため、
     このメールアドレスの命名規則(頭文字-姓のローマ字)を五十音順の代用として使う。
-    「-」が無いメールアドレス(例: naofumi_kotani@…)は@より前の全体をそのまま使う */
+    「-」が無いメールアドレス(例: first_last@…)は@より前の全体をそのまま使う */
 function sortKeyFromEmail(email) {
   const local = String(email || '').split('@')[0].toLowerCase();
   const idx = local.indexOf('-');

@@ -209,7 +209,7 @@ check('linkify: 他のHTML・javascript: はリンクにせず、エスケープ
 check('linkify: 空・null・URLなしの文字はそのまま(エスケープのみ)。改行は保つ', c.linkify('') === '' && c.linkify(null) === '' && c.linkify('a' + NL + 'b<') === 'a' + NL + 'b&lt;');
 check('extractUrls: 本文のURLを重複なし・最大件数で取り出す(Teams会議のURLを含む)', c.extractUrls('Teams: https://teams.microsoft.com/l/meetup-join/19%3ameeting_x/0?context=%7b%7d' + NL + 'また https://teams.microsoft.com/l/meetup-join/19%3ameeting_x/0?context=%7b%7d と https://b.example/p. https://c.example/q https://d.example/r', 3).join('|') === 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_x/0?context=%7b%7d|https://b.example/p|https://c.example/q' && c.extractUrls('', 3).length === 0 && c.extractUrls(null).length === 0);
 check('eventLinksHtml: 予定カードのURLの行は、新しいタブ・1行に収める・エスケープ済み。URLが無ければ空', c.eventLinksHtml(['https://a.example/x?y=1&z=2']).includes('target="_blank"') && c.eventLinksHtml(['https://a.example/x?y=1&z=2']).includes('text-overflow:ellipsis') && c.eventLinksHtml(['https://a.example/x?y=1&z=2']).includes('y=1&amp;z=2') && c.eventLinksHtml([]) === '' && c.eventLinksHtml(undefined) === '');
-check('sortKey: 最初の「-」より後ろ', c.sortKeyFromEmail('t-tomofuji@yoshimuraichi.com') === 'tomofuji' && c.sortKeyFromEmail('naofumi_kotani@x.com') === 'naofumi_kotani');
+check('sortKey: 最初の「-」より後ろ', c.sortKeyFromEmail('t-tomofuji@yoshimuraichi.com') === 'tomofuji' && c.sortKeyFromEmail('first_last@x.com') === 'first_last');
 const gojuon = ['kotani', 'chiba', 'higashi'].sort(c.compareRomajiGojuon);
 check('五十音順: こ < ち < ひ(アルファベット順にならない)', gojuon.join() === 'kotani,chiba,higashi', gojuon.join());
 const g2 = ['yamada', 'aoki', 'sato', 'nakamura', 'ishii', 'tanaka', 'kato', 'morimoto', 'wada'].sort(c.compareRomajiGojuon);

@@ -168,12 +168,10 @@ const OVERRIDE_GROUP_ORDER = ['ゆめすみか常務取締役', 'マネージャ
 
 // 特定の個人を、Entra ID側のdepartment属性に関わらず指定の部門に固定する特別対応
 // (メールアドレスの完全一致・大文字小文字を区別しない)。
-// 2026-09-10: naofumi_kotani@yumesumika.com / kotani@yoshimuraichi.com をどちらも設計企画部に
-// 固定(ユーザー指示。Entra ID側のdepartment属性が実際の所属と異なる/未設定のための個別対応)
-// 2026-10-21(ユーザー指示): kotani@yoshimuraichi.com の固定は外した(MS365の部署に従う)。naofumi_kotani@yumesumika.com は下の EXCLUDED_EMAILS で名簿から外した
+// 現在は固定している人はいない(2026-10-21にユーザー指示で全員解除=MS365の部署に従う)。
 const DEPARTMENT_OVERRIDES = {};
 
-// 名簿・組織図・出勤状況に出さない個人(メールアドレスの完全一致・小文字。2026-10-21・ユーザー指示)
+// 名簿・組織図・出勤状況に出さない個人(メールアドレスの完全一致・小文字。2026-10-21・ユーザー指示。2026-12-22に「ポータルから完全に消す」の指示で、この一覧以外の言及は消した)
 const EXCLUDED_EMAILS = new Set(['naofumi_kotani@yumesumika.com']);
 
 /** 役職優先グループ(PERSON_OVERRIDESの該当者 → priorityTitlesの語順、該当者がいるものだけ)
