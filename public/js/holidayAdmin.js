@@ -200,6 +200,36 @@ function haBInfoHtml() {
   return `<p style="margin:10px 0 0;font-size:12px;color:#4a5b6c;line-height:1.7">登録済み: 吉村一建設 <b>${cnt('yoshimura')}人</b>、来夢エンジニア <b>${cnt('laim')}人</b>${haB.noTeam ? `<br><span style="color:#b26a00">班が未設定 ${haB.noTeam}人(日曜日と、出勤番がある土曜日をすべて「所」にします。当番表で班を設定してください)</span>` : ''}</p>`;
 }
 
+// 班の色(A=青・B=緑・C=橙。それ以外の班名は灰色)。出勤番=塗り、振替休日=枠だけ
+const HA_TEAM_COLORS = { A: '#1e5fa8', B: '#1f8a4d', C: '#d9822b' };
+const haTeamShort = t => String(t).normalize('NFKC').replace(/班$/, '').trim(); // 「Ａ班」「A」どちらも「A」にそろえる
+const haTeamColor = t => HA_TEAM_COLORS[haTeamShort(t).toUpperCase()] || '#6b7d8f';
+const haTeamName = t => haTeamShort(t) + '班';
+
+function haTeamChipsHtml(date, on) {
+  const rows = (haB.teamDays || []).filter(x => x.date === date);
+  if (!rows.length) return '';
+  const chips = rows.map(x => {
+    const col = haTeamColor(x.team);
+    const off = x.type === 'shift_off';
+    const label = esc(haTeamShort(x.team));
+    // 選択中(赤い背景)の日でも読めるよう、白地のチップにする
+    return `<span class="ha-team-chip" title="${esc(x.team)}${off ? ' 振替休日' : ' 出勤番'}" style="display:inline-block;min-width:13px;padding:0 2px;border-radius:7px;font-size:9px;line-height:13px;font-weight:700;border:1.5px solid ${col};${off ? `background:#fff;color:${col}` : `background:${col};color:#fff`}">${label}</span>`;
+  }).join('');
+  return `<span style="display:flex;gap:2px;justify-content:center;flex-wrap:wrap;margin-top:2px">${chips}</span>`;
+}
+
+function haTeamLegendHtml() {
+  const teams = [...new Set([...(haB.teamDays || []).map(x => x.team), ...haB.members.map(x => x.team).filter(Boolean)])].sort();
+  if (!teams.length) return '';
+  const count = t => haB.members.filter(x => x.team === t).length;
+  const items = teams.map(t => {
+    const col = haTeamColor(t);
+    return `<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><span style="display:inline-block;min-width:13px;padding:0 2px;border-radius:7px;font-size:9px;line-height:13px;font-weight:700;background:${col};color:#fff;text-align:center">${esc(haTeamShort(t))}</span>${esc(haTeamName(t))} ${count(t)}人</span>`;
+  }).join('');
+  return `<p id="ha-b-legend" style="margin:8px 0 0;font-size:11px;color:#4a5b6c;line-height:1.9">${items}<br>塗りの印=その班の出勤番の日(その班以外は「所」) / 枠だけの印=その班の振替休日(その班の人だけ「所」)</p>`;
+}
+
 function haBHtml() {
   if (!haB) return '';
   const [y, m] = haMonth.split('-').map(Number);
@@ -219,8 +249,9 @@ function haBHtml() {
     const c = on ? '#ffffff' : wd === 0 ? '#c05a5a' : wd === 6 ? '#2e6fc0' : '#1e3a5f';
     const cal = calByDate.get(date);
     const calColor = on ? '#ffffff' : cal && cal.type === 'holiday_1' ? '#d9822b' : '#c05a5a';
+    const chips = haTeamChipsHtml(date, on);
     const calHtml = cal ? `<span class="ha-cal-label" style="display:block;font-size:9px;line-height:1.2;font-weight:500;color:${calColor};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px">${esc(cal.label || '休日')}</span>` : '';
-    cells.push(`<button type="button" data-b-day="${date}"${cal ? ` data-cal-day="1" title="${esc(cal.label || '休日')}(年間カレンダー)"` : ''} style="border:1px solid ${on ? '#d64545' : cal ? '#f0c9c9' : '#dfe8f0'};background:${on ? '#d64545' : '#ffffff'};color:${c};border-radius:8px;padding:${cal ? '4px 0 3px' : '8px 0'};font-size:13px;font-family:inherit;cursor:pointer;font-weight:${on ? 700 : 500};min-width:0">${d}${calHtml}</button>`);
+    cells.push(`<button type="button" data-b-day="${date}"${cal ? ` data-cal-day="1" title="${esc(cal.label || '休日')}(年間カレンダー)"` : ''} style="border:1px solid ${on ? '#d64545' : cal ? '#f0c9c9' : '#dfe8f0'};background:${on ? '#d64545' : '#ffffff'};color:${c};border-radius:8px;padding:${cal || chips ? '4px 0 3px' : '8px 0'};font-size:13px;font-family:inherit;cursor:pointer;font-weight:${on ? 700 : 500};min-width:0">${d}${calHtml}${chips}</button>`);
   }
   const head = HA_WD.map((w, i) => `<div style="text-align:center;font-size:11px;color:${i === 0 ? '#c05a5a' : i === 6 ? '#2e6fc0' : '#6b7d8f'}">${w}</div>`).join('');
   const hasCal = calByDate.size > 0;
@@ -232,6 +263,7 @@ function haBHtml() {
   return `<p style="margin:0 0 8px;font-size:12px;color:#4a5b6c;line-height:1.7">日付を押すと、その日が全員の「所」になります(赤=選択中)。日曜日は、班の出勤番の日を除いて自動で「所」になるので、選ばなくてかまいません。年間カレンダーで班の出勤番がある土曜日は、その班以外の人が自動で「所」になります。班の振替休日(年間カレンダー)も、その班の人だけ自動で「所」になります。${hasCal ? '日付の下の名前は、年間カレンダーの祝日・お盆・年末年始です。' : ''}</p>
     ${preset}
     <div style="display:grid;grid-template-columns:repeat(7,minmax(34px,1fr));gap:4px;max-width:340px">${head}${cells.join('')}</div>
+    ${haTeamLegendHtml()}
     <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button id="ha-b-days-save" type="button" style="border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:6px 14px;font-size:13px;font-family:inherit;cursor:pointer;color:#1e5fa8;font-weight:600">この月の「所」の日を保存</button>${hasCal ? '<button id="ha-b-days-cal" type="button" style="border:1px solid #dfe8f0;background:#ffffff;border-radius:8px;padding:6px 14px;font-size:13px;font-family:inherit;cursor:pointer;color:#4a5b6c">年間カレンダーの休みを選ぶ</button>' : ''}<span id="ha-b-days-msg" style="font-size:12px"></span></div>`;
 }
 

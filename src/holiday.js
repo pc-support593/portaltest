@@ -305,7 +305,10 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     // まだ保存していない月は最初から選択済みにする(登録は管理者が「保存」を押したとき。2026-12-22・ユーザー指示)
     const calendarDays = db.prepare("SELECT date, type, label FROM work_calendar WHERE calendar_group = 'sunday_off' AND type IN ('holiday', 'holiday_1') AND team = '' AND date >= ? AND date <= ? ORDER BY date, id")
       .all(`${month}-01`, `${month}-31`).map(r => ({ date: r.date, type: r.type, label: r.label || '' }));
-    res.json({ month, days, calendarDays, members, noTeam: members.filter(m => !m.team).length });
+    // 各班の出勤番(shift_work)・振替休日(shift_off)の日。管理画面が班ごとに色分けして出す(2026-12-22・ユーザー指示)
+    const teamDays = db.prepare("SELECT date, type, team FROM work_calendar WHERE calendar_group = 'sunday_off' AND type IN ('shift_work', 'shift_off') AND team != '' AND date >= ? AND date <= ? ORDER BY date, team")
+      .all(`${month}-01`, `${month}-31`).map(r => ({ date: r.date, type: r.type, team: r.team }));
+    res.json({ month, days, calendarDays, teamDays, members, noTeam: members.filter(m => !m.team).length });
   });
 
   /** 「所」を入れる日(祝日等)を、その月の分だけ丸ごと入れ替える */

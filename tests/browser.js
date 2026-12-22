@@ -515,7 +515,9 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
         await sleep(900);
       };
       const bSel = d => `document.querySelector('[data-b-day="${d}"]').style.backgroundColor === 'rgb(214, 69, 69)'`;
+      await api('POST', '/api/admin/work-calendar/import', { csv: 'date,calendar_group,team,type,label\n2027-04-10,sunday_off,B,shift_work,出勤番\n2027-04-12,sunday_off,C,shift_off,振替休日' });
       await openB();
+      check('公休管理B: カレンダーに班の印が出る(4/10=B班の出勤番は塗り・緑、4/12=C班の振替休日は枠だけ・橙)・凡例も出る', await br.evaluate(`(() => { const a = document.querySelector('[data-b-day="2027-04-10"] .ha-team-chip'), b = document.querySelector('[data-b-day="2027-04-12"] .ha-team-chip'); return !!a && !!b && a.textContent === 'B' && a.style.backgroundColor === 'rgb(31, 138, 77)' && b.textContent === 'C' && b.style.backgroundColor === 'rgb(255, 255, 255)' && b.style.borderColor === 'rgb(217, 130, 43)' && !document.querySelector('[data-b-day="2027-04-11"] .ha-team-chip') && /B班/.test(document.getElementById('ha-b-legend').textContent); })()`));
       check('公休管理B: 未保存の月は、年間カレンダーの休み(29日・30日)が名前つきで選択済み・未保存の案内が出る(水曜定休側の28日は出ない)', await br.evaluate(`!!document.getElementById('ha-b-preset') && ${bSel('2027-04-29')} && ${bSel('2027-04-30')} && !(${bSel('2027-04-28')}) && /昭和の日/.test(document.querySelector('[data-b-day="2027-04-29"]').textContent) && /連休/.test(document.querySelector('[data-b-day="2027-04-30"]').textContent) && !document.querySelector('[data-b-day="2027-04-28"] .ha-cal-label')`));
       check('公休管理B: 選択済みにしただけでは登録されない', (await api('GET', '/api/admin/holiday/b?month=2027-04')).days.length === 0);
       await br.evaluate("document.querySelector('[data-b-day=\"2027-04-30\"]').click()");

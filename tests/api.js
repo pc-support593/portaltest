@@ -384,6 +384,7 @@ const files = {
   const hb_m = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yumesumika')).data;
   check('公休B: ゆめすみか用=ゆめすみかのAだけ・不正なkindは400', hb_m.csv.includes('開発 太郎,9002,') && !hb_m.csv.includes('吉村 太郎') && (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=zzz')).status === 400);
   const hb_o = (await json('GET', '/api/admin/holiday/b?month=2027-01')).data;
+  check('公休B: 一覧に各班の出勤番の日(teamDays)が入る', JSON.stringify(hb_o.teamDays) === JSON.stringify([{ date: '2027-01-10', type: 'shift_work', team: 'A' }, { date: '2027-01-24', type: 'shift_work', team: 'B' }]), JSON.stringify(hb_o.teamDays));
   check('公休B: 一覧(日・人数・班未設定)', hb_o.days.join() === '2027-01-01,2027-01-11' && hb_o.members.length === 2 && hb_o.noTeam === 1, JSON.stringify(hb_o));
   // 班の振替休日(年間カレンダーの shift_off)は、その班の人だけ「所」。祝日など・お盆・年末年始(holiday・holiday_1)は管理画面に渡す(2026-12-22・ユーザー指示)
   // 出勤番の土曜日は、その班だけが出勤し、ほかの班は「所」(2026-12-22・ユーザー指示)。2027-01 の土曜日=2,9,16,23,30
