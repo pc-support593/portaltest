@@ -1,4 +1,4 @@
-// 公休希望の管理(管理者用)。2026-11-18・ユーザー依頼 #230。サーバーでも requireAdmin で強制している(この画面の判定は表示だけ)。
+// シフト申請の管理(管理者用)。2026-11-18・ユーザー依頼 #230。サーバーでも requireAdmin で強制している(この画面の判定は表示だけ)。
 // ①対象者の取り込み(MS365グループ→従業員ID付きで登録) ②月ごとの休み日数・締め切り ③申請の一覧とjinjer用CSV。
 'use strict';
 
@@ -154,7 +154,7 @@ async function haImportB() {
     }
     const r = await api('/api/admin/holiday/b-members', { method: 'PUT', body: { members } });
     msg.style.color = '#1f7a4d';
-    msg.textContent = `${r.count}人を登録しました${r.overlap ? `(公休希望の対象者と重なる ${r.overlap}人はAグループ側に残しました)` : ''}`;
+    msg.textContent = `${r.count}人を登録しました${r.overlap ? `(シフト申請の対象者と重なる ${r.overlap}人はAグループ側に残しました)` : ''}`;
     await haLoadB();
     haRenderB();
   } catch (e) {
@@ -420,7 +420,7 @@ function haRender() {
           <button data-csv="yumesumika" type="button" style="${btn}">ゆめすみか用CSV</button>
           <button data-csv="yoshimura" type="button" style="${btn}">吉村一建設用CSV(不動産部を含む)</button>
           <button data-csv="laim" type="button" style="${btn}">来夢エンジニア用CSV</button>
-          <button data-csv="" type="button" style="${btn};font-weight:400">公休希望の全員分(確認用)</button>
+          <button data-csv="" type="button" style="${btn};font-weight:400">シフト申請の全員分(確認用)</button>
         </div>
         <div class="ha-note">
           <div>休みの日は「所」、それ以外は空欄。文字コードはShift_JISで、jinjerのCSV登録用テンプレートと同じ並びです。</div>

@@ -30,7 +30,7 @@ function hrRender() {
   if (!state) return;
   if (!state.target) {
     hrEl('hr-title').textContent = 'シフト申請';
-    body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">この画面は、不動産部・ゆめすみかのメンバーが公休希望を申請するための画面です。あなたは申請の対象ではありません。</p>';
+    body.innerHTML = '<p style="margin:0;padding:16px;background:#ffffff;border-radius:12px;font-size:14px;color:#4a5b6c;line-height:1.7">この画面は、不動産部・ゆめすみかのメンバーがシフト申請を申請するための画面です。あなたは申請の対象ではありません。</p>';
     return;
   }
   if (!state.month) {

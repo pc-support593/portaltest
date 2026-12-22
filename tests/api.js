@@ -358,7 +358,7 @@ const files = {
   const hl_ov = (await json('GET', '/api/admin/holiday/overview?month=2027-01')).data;
   check('公休: 管理者の一覧(対象2人・本人の申請・日数)', hl_ov.members.length === 2 && hl_ov.days === 3 && hl_ov.members.find(p => p.employee_id === '9001').dates.join() === '2027-01-20' && hl_ov.members.find(p => p.employee_id === '9002').dates.length === 0, JSON.stringify(hl_ov).slice(0, 200));
   const hl_ex = (await json('GET', '/api/admin/holiday/export?month=2027-01')).data;
-  check('公休: CSV出力(ファイル名・従業員ID・所)', hl_ex.filename === '公休希望_2027-01.csv' && hl_ex.csv.includes('9001,') && hl_ex.csv.split('\r\n')[0].startsWith('2027年,1月,1,2') && (hl_ex.csv.match(/所/g) || []).length === 1, hl_ex.csv.slice(0, 120));
+  check('公休: CSV出力(ファイル名・従業員ID・所)', hl_ex.filename === 'シフト申請_2027-01.csv' && hl_ex.csv.includes('9001,') && hl_ex.csv.split('\r\n')[0].startsWith('2027年,1月,1,2') && (hl_ex.csv.match(/所/g) || []).length === 1, hl_ex.csv.slice(0, 120));
   const hl_sj = Buffer.from(hl_ex.csvSjis, 'base64');
   check('公休: CSVはShift_JIS(BOMなし・復号すると元のCSVと一致)', hl_sj[0] === 0x32 && hl_sj[0] !== 0xef && new TextDecoder('shift_jis').decode(hl_sj) === hl_ex.csv && Array.isArray(hl_ex.unmappable), hl_sj.slice(0, 8).toString('hex'));
   const hl_enc = hl_H.encodeSjis('髙﨑 太郎😀');
@@ -387,7 +387,7 @@ const files = {
     && (await json('PUT', '/api/admin/holiday/b-days', { month: '2026-12', dates: [] })).status === 400);
   const hb_y = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yoshimura')).data;
   const hb_row = (csv, name) => (csv.split('\r\n').find(l => l.startsWith(name + ',')) || '').split(',').slice(2).map((c, i) => (c ? i + 1 : 0)).filter(Boolean).join();
-  check('公休B: 吉村一建設用=Aの不動産部+B(班Aは10日が出勤番で空欄・日曜3,17,24,31と祝日1,11が所)', hb_y.filename === '公休希望_2027-01_吉村一建設.csv' && hb_row(hb_y.csv, '吉村 太郎') === '1,3,11,17,24,31' && hb_y.csv.includes('佐藤 美咲,9001,') && !hb_y.csv.includes('来夢 花子') && !hb_y.csv.includes('開発 太郎'), hb_y.csv);
+  check('公休B: 吉村一建設用=Aの不動産部+B(班Aは10日が出勤番で空欄・日曜3,17,24,31と祝日1,11が所)', hb_y.filename === 'シフト申請_2027-01_吉村一建設.csv' && hb_row(hb_y.csv, '吉村 太郎') === '1,3,11,17,24,31' && hb_y.csv.includes('佐藤 美咲,9001,') && !hb_y.csv.includes('来夢 花子') && !hb_y.csv.includes('開発 太郎'), hb_y.csv);
   const hb_l = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=laim')).data;
   check('公休B: 来夢エンジニア用=班未設定は日曜すべて+祝日', hb_row(hb_l.csv, '来夢 花子') === '1,3,10,11,17,24,31' && !hb_l.csv.includes('吉村 太郎'), hb_l.csv);
   const hb_m = (await json('GET', '/api/admin/holiday/export?month=2027-01&kind=yumesumika')).data;

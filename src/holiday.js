@@ -1,4 +1,4 @@
-// 公休希望の申請(シフト表)。2026-11-18・ユーザー依頼(未実行.txt #230)。
+// シフト申請の申請(シフト表)。2026-11-18・ユーザー依頼(未実行.txt #230)。
 // 不動産部・ゆめすみかのメンバーが、月ごとの決まった休み日数の範囲で、休みの日(公休)だけを自分で決めて申請する。
 // - 承認は無い。見えるのはポータル管理者だけ(メンバー同士は見えない。本人は自分の分だけ)
 // - キー=MS365(Entra ID)の従業員ID(employeeId)。jinjerの社員番号と同じ値(ユーザーが確認済み)
@@ -8,7 +8,7 @@
 'use strict';
 
 const START_MONTH = '2027-01';                 // この月より前は扱わない(ユーザー指示)
-// Aグループ(公休希望を本人が入力する側)だけから外す人。吉村一建設側(Bグループ)になった人(ユーザー指示 2026-12-22)。
+// Aグループ(シフト申請を本人が入力する側)だけから外す人。吉村一建設側(Bグループ)になった人(ユーザー指示 2026-12-22)。
 // ゆめすみかのMS365グループにまだ入っていても、Aには入らない(Bの名簿には、吉村一建設のグループに入っていれば入る)
 const A_EXCLUDE_EMAILS = new Set(['kotani@yoshimuraichi.com']);
 const EXCLUDE_EMAILS = new Set(['t-koi@yoshimuraichi.com']); // 対象外(ユーザー指示 2026-12-22。kotani@ は同日に通常の扱いへ戻した)
@@ -197,7 +197,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   app.put('/api/holiday/me', (req, res) => {
     me(req);
     const t = targetByEmail(emailOf(req));
-    if (!t) throw httpError(403, '公休希望の申請の対象ではありません');
+    if (!t) throw httpError(403, 'シフト申請の申請の対象ではありません');
     const month = String((req.body && req.body.month) || '');
     if (!MONTH_RE.test(month) || month < START_MONTH) return res.status(400).json({ error: '月が不正です' });
     const quota = quotaOf(month);
@@ -297,7 +297,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     return [...by.values()];
   }
 
-  /** jinjer登録用CSV。kind 省略=公休希望の対象者(Aグループ)全員(従来どおり)。
+  /** jinjer登録用CSV。kind 省略=シフト申請の対象者(Aグループ)全員(従来どおり)。
       kind=yumesumika: ゆめすみか(A)/ yoshimura: 不動産部ほか(A)+吉村一建設のB / laim: 来夢エンジニア(B) */
   app.get('/api/admin/holiday/export', (req, res) => {
     if (!requireAdmin(req, res)) return;
@@ -313,7 +313,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
     const csv = buildCsv(month, members);
     const enc = encodeSjis(csv);
     // csv=UTF-8の文字列(確認用)、csvSjis=jinjerへ取り込むShift_JISのバイト列(base64)、unmappable=Shift_JISにできず「?」にした文字
-    res.json({ filename: `公休希望_${month}${kind ? '_' + EXPORT_KINDS[kind] : ''}.csv`, csv, csvSjis: enc.bytes.toString('base64'), unmappable: enc.unmappable, count: members.length });
+    res.json({ filename: `シフト申請_${month}${kind ? '_' + EXPORT_KINDS[kind] : ''}.csv`, csv, csvSjis: enc.bytes.toString('base64'), unmappable: enc.unmappable, count: members.length });
   });
 
   // ---- Bグループ(不動産部・ゆめすみか以外。本人は入力せず、日曜日・出勤番の土曜日(どちらも自分の班の出勤番を除く)・管理者が選んだ日・班の振替休日が「所」) ----
@@ -353,7 +353,7 @@ function register(app, db, { me, requireAdmin, jstNow, httpError }) {
   });
 
   /** Bグループの名簿の入れ替え(管理画面がMS365グループから集めた {employee_id, email, name, company})。
-      公休希望の対象者(Aグループ)と重なる人は、Aを優先してBから外す */
+      シフト申請の対象者(Aグループ)と重なる人は、Aを優先してBから外す */
   app.put('/api/admin/holiday/b-members', (req, res) => {
     if (!requireAdmin(req, res)) return;
     const list = req.body && req.body.members;
