@@ -70,6 +70,7 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
   .portal-burger { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: none; border-radius: 8px; background: rgba(255,255,255,0.12); color: #ffffff; font-size: 18px; cursor: pointer; font-family: inherit; flex-shrink: 0; }
   .portal-mobile-menu.open { display: flex; flex-direction: column; position: absolute; top: 100%; left: 0; right: 0; background: #1e3a5f; border-top: 1px solid rgba(255,255,255,0.14); box-shadow: 0 10px 24px rgba(15,35,60,0.35); padding: 6px 12px 10px; }
   .portal-mobile-link { display: block; padding: 13px 8px; font-size: 15px; font-weight: 500; color: #ffffff; text-decoration: none; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .portal-mobile-link[hidden] { display: none; }
   .portal-mobile-link:last-child { border-bottom: none; }
   .portal-mobile-link.active { font-weight: 700; color: #9cc4f0; }
   /* トップ画面: タッチ操作ではドラッグが動かないため、並べ替えの表示は隠す。リンクのタイルは3列 */

@@ -201,7 +201,14 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
     check('PC幅(1280px): ホームの検索には「組織図」が出る', await br.evaluate("searchPortalPages('組織図').some(p => p.url === 'organization-chart.html')"));
     // メニュー「出勤関連」(公休希望。2026-12-22・ユーザー指示): devモードは常に表示。上部メニュー→入力画面、ユーザーメニュー(管理者)→管理画面。検索の候補には出さない
     await sleep(600);
-    check('メニュー「出勤関連」: 上部のメニュー(入力画面へ)とユーザーメニュー(管理画面へ。管理者)に出る・検索には出ない', await br.evaluate("(() => { const n = document.getElementById('attendance-nav-link'), m = document.getElementById('attendance-admin-link'); return !!n && n.style.display !== 'none' && n.textContent === '出勤関連' && n.getAttribute('href') === 'holiday-request.html' && !!m && m.style.display !== 'none' && m.textContent === '出勤関連' && m.getAttribute('href') === 'holiday-admin.html' && !searchPortalPages('公休').some(p => p.url === 'holiday-request.html'); })()"));
+    check('メニュー「出勤関連」: 上部のメニュー(入力画面へ)とユーザーメニュー(管理画面へ。管理者)に出る・検索には出ない', await br.evaluate("(() => { const n = document.getElementById('attendance-nav-link'), m = document.getElementById('attendance-admin-link'); return !!n && n.style.display !== 'none' && n.textContent.startsWith('出勤関連') && n.getAttribute('href') === 'holiday-request.html' && !!m && m.style.display !== 'none' && m.textContent === '出勤関連' && m.getAttribute('href') === 'holiday-admin.html' && !searchPortalPages('公休').some(p => p.url === 'holiday-request.html'); })()"));
+    // 「出勤関連」は、クリックで小メニュー(ユーザー名のメニューと同じ見た目)を開く。キー未設定の環境では出勤状況・月間の休み表は出ない(2026-12-22・ユーザー指示)
+    await br.evaluate("document.getElementById('attendance-nav-link').click()");
+    await sleep(300);
+    check('「出勤関連」をクリックすると小メニューが開く(公休希望の申請。キー未設定なので出勤状況・月間の休み表は無い)・移動はしない', await br.evaluate("(() => { const p = document.querySelector('.portal-nav-menu'); const t = [...p.querySelectorAll('a')].map(x => x.textContent); return p.style.display === 'flex' && t.join() === '公休希望の申請' && location.pathname.endsWith('index.html') && document.getElementById('attendance-nav-link').getAttribute('aria-expanded') === 'true'; })()"));
+    await br.evaluate("document.body.click()");
+    await sleep(200);
+    check('小メニューは、外をクリックすると閉じる', await br.evaluate("document.querySelector('.portal-nav-menu').style.display === 'none'"));
     // お知らせ・全社スケジュールの本文のURLは、新しいタブで開くリンクになる(2026-10-26・ユーザー依頼)。本文のHTMLはリンクにしない
     check('トップのお知らせ等の本文: URLは新しいタブで開くリンクになり、<script>などはリンクにならずエスケープされる', await br.evaluate("(() => { openModal({ tag: 'お知らせ', tagColor: '#2e6fc0', tagBg: '#e8f0fa', date: '', title: 't', body: '資料 https://example.com/a?x=1&y=2 です <b>x</b>', owner: '総務部', attachments: [] }); const a = document.querySelector('#modal-root a[href^=\"https://example.com/a\"], a[href^=\"https://example.com/a\"]'); const root = a && a.closest('p'); return !!a && a.target === '_blank' && a.rel.includes('noopener') && a.textContent === 'https://example.com/a?x=1&y=2' && !!root && root.textContent.includes('<b>x</b>') && !root.querySelector('b'); })()"));
     await br.open(`${sb.base}/organization-chart.html`, 1280);
@@ -461,6 +468,10 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       await br.setPreScript(null);
       await br.open(`${sbk.base}/organization.html`, 1280);
       check('社員名簿: キーありでは出勤状況ボタンが右上に表示される', await br.evaluate("(() => { const a = document.querySelector('[data-feature=attendance]'); return !!a && a.offsetParent !== null && a.getBoundingClientRect().right > innerWidth - 100; })()"));
+      await sleep(600);
+      await br.evaluate("document.getElementById('attendance-nav-link').click()");
+      await sleep(300);
+      check('「出勤関連」の小メニュー: キーありでは、出勤状況・月間の休み表・公休希望の申請が並び、リンク先が正しい', await br.evaluate("(() => { const l = [...document.querySelectorAll('.portal-nav-menu a')].map(x => x.textContent + '>' + x.getAttribute('href')); return l.join() === '出勤状況>attendance.html,月間の休み表>shift-table.html,公休希望の申請>holiday-request.html'; })()"));
     } finally { await sbk.stop(); }
 
     // ---- お知らせ編集担当(Portal.NewsEditor。2026-12-14): 管理画面はお知らせのタブだけ。「管理」メニューは出る ----

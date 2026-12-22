@@ -366,7 +366,13 @@ const PORTAL_NAV = [
   // yumesumika-schedule.html へ切り替わる(showPortalAdminLink内)。2つのページはどちらでも、このメニューを強調表示する
   { label: 'スタッフ予定', href: 'yoshimuraichi-schedule.html', also: ['yumesumika-schedule.html'], id: 'staff-nav-link' },
   // 出勤関連(2026-12-22・ユーザー指示): 公休希望の画面。当面は総務部のメンバーにだけ表示する(showAttendanceLinks が、サインイン後に所属グループを見て出す。devモードは常に表示)
-  { label: '出勤関連', href: 'holiday-request.html', also: ['holiday-admin.html'], id: 'attendance-nav-link', hidden: true },
+  // children=クリックで開く小メニュー(右上のユーザー名のメニューと同じ見た目。2026-12-22・ユーザー指示)。feature=そのサーバーで有効なときだけ出す
+  { label: '出勤関連', href: 'holiday-request.html', also: ['holiday-admin.html', 'attendance.html', 'shift-table.html'], id: 'attendance-nav-link', hidden: true,
+    children: [
+      { label: '出勤状況', href: 'attendance.html', feature: 'attendance' },
+      { label: '月間の休み表', href: 'shift-table.html', feature: 'attendance' },
+      { label: '公休希望の申請', href: 'holiday-request.html' }
+    ] },
   // システム案内(2026-10-19・ユーザー依頼): 案B(記事型)と案C(外部リンク型)の枠組みを、テスト環境で見比べるための仮のメニュー。案が決まったら1つに統合する
   { label: 'システム案内B', href: 'system-guide-b.html' },
   { label: 'システム案内C', href: 'system-guide-c.html' },
@@ -481,6 +487,10 @@ function setupMobileMenu(header) {
   const menu = document.createElement('div');
   menu.className = 'portal-mobile-menu';
   menu.innerHTML = PORTAL_NAV.filter(item => !item.desktopOnly).map(item => {
+    if (item.children) { // 小メニューを持つ項目は、スマホでは子の項目をそのまま並べる(総務部にだけ表示=showAttendanceLinks)
+      return item.children.map(c => '<a href="' + c.href + '" data-attendance-nav="1"' + (c.feature ? ' data-menu-feature="' + c.feature + '"' : '') +
+        ' class="portal-mobile-link' + (c.href === current ? ' active' : '') + '" style="display:none">' + c.label + '</a>').join('');
+    }
     const active = item.href === current || (item.also || []).includes(current);
     return '<a href="' + item.href + '"' + (item.external ? ' target="_blank" rel="noopener"' : '') +
       (item.id === 'staff-nav-link' ? ' data-staff-nav="1"' : '') + (item.id === 'attendance-nav-link' ? ' data-attendance-nav="1"' : '') +
@@ -534,8 +544,46 @@ function setupPortalHeader() {
   const current = location.pathname.split('/').pop() || 'index.html';
   nav.innerHTML = PORTAL_NAV.map(item => {
     const active = item.href === current || (item.also || []).includes(current);
+    if (item.children) return `<a href="${item.href}" id="${item.id}" class="nav-link nav-parent${active ? ' active' : ''}" aria-haspopup="menu" aria-expanded="false"${item.hidden ? ' style="display:none"' : ''}>${item.label} ▾</a>`;
     return `<a href="${item.href}"${item.external ? ' target="_blank" rel="noopener"' : ''}${item.id ? ` id="${item.id}"` : ''} class="nav-link${active ? ' active' : ''}"${item.hidden ? ' style="display:none"' : ''}>${item.label}</a>`;
   }).join('');
+  setupNavDropdowns(header, nav);
+}
+
+/** PORTAL_NAV の children を持つ項目(出勤関連)をクリックしたとき、ユーザー名のメニューと同じ見た目の小メニューを開く。
+    ナビは overflow:hidden のため、小メニューは position:fixed で項目の真下に出す。外クリック・Esc・スクロール・画面幅の変更で閉じる */
+function setupNavDropdowns(header, nav) {
+  PORTAL_NAV.filter(i => i.children).forEach(item => {
+    const a = nav.querySelector('#' + item.id);
+    if (!a) return;
+    const panel = document.createElement('div');
+    panel.className = 'portal-nav-menu';
+    panel.setAttribute('role', 'menu');
+    panel.style.cssText = 'display:none;position:fixed;min-width:170px;background:#ffffff;border-radius:10px;box-shadow:0 8px 24px rgba(15,35,60,0.25);padding:6px;z-index:60;flex-direction:column;gap:2px';
+    const current = location.pathname.split('/').pop() || 'index.html';
+    const render = () => {
+      const features = (typeof Auth !== 'undefined' && Auth.config && Auth.config.features) || {};
+      panel.innerHTML = item.children.filter(c => !c.feature || features[c.feature]).map(c =>
+        `<a href="${c.href}" role="menuitem" class="portal-menu-item"${c.href === current ? ' style="font-weight:700;color:#1e5fa8"' : ''}>${c.label}</a>`).join('');
+    };
+    header.appendChild(panel);
+    const close = () => { panel.style.display = 'none'; a.setAttribute('aria-expanded', 'false'); };
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (panel.style.display !== 'none') return close();
+      render();
+      const r = a.getBoundingClientRect();
+      panel.style.top = (r.bottom + 10) + 'px';
+      panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 190)) + 'px';
+      panel.style.display = 'flex';
+      a.setAttribute('aria-expanded', 'true');
+    });
+    document.addEventListener('click', e => { if (!panel.contains(e.target) && e.target !== a) close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    window.addEventListener('resize', close);
+    window.addEventListener('scroll', close, { passive: true });
+  });
 }
 
 /** 管理画面を開ける人: Portal.Admin、またはお知らせ編集担当(Portal.NewsEditor。2026-12-14)。実際の操作はサーバー側で種類ごとに強制される */
@@ -567,7 +615,9 @@ async function showAttendanceLinks() {
   if (!els.length) return;
   let ok = Auth.mode !== 'entra';
   if (!ok) ok = (await fetchMyGroupMails()).has(ATTENDANCE_NAV_GROUP);
-  if (ok) els.forEach(a => { a.style.display = ''; });
+  if (!ok) return;
+  const features = (Auth.config && Auth.config.features) || {};
+  els.forEach(a => { if (!a.dataset.menuFeature || features[a.dataset.menuFeature]) a.style.display = ''; }); // 出勤状況など、そのサーバーで無効な機能の項目は出さない
 }
 
 setupPortalHeader();
