@@ -455,8 +455,8 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
       await sleep(700);
       const stInfo = await br.evaluate("(() => { const t = [...document.querySelectorAll('#st-body td')].map(td => [td.textContent, getComputedStyle(td).color]); const names = [...document.querySelectorAll('#st-body td[style*=\"sticky\"]')].map(td => td.textContent); return JSON.stringify({ t, names, title: document.getElementById('st-title').textContent, next: document.getElementById('st-next').disabled }); })()");
       const si = JSON.parse(stInfo || '{}');
-      check('月の休み予定表: 名字だけ表示・振休は別の文字色・申請中に※・休日・出勤日は空欄・現在の月では「次の月」が押せない',
-        si.names && si.names.includes('山田') && si.names.includes('佐藤') && !si.names.includes('山田 太郎') && si.t.some(([x, c]) => x === '振休' && c === 'rgb(123, 63, 160)') && si.t.some(([x, c]) => x === '午前休※' && c === 'rgb(178, 106, 0)') && si.t.some(([x]) => x === '休日') && si.t.filter(([x]) => x === '').length >= 40 && si.title.includes('2026年11月') && si.next === true, stInfo);
+      check('月の休み予定表: 氏名は「姓 名」で表示・振休は別の文字色・申請中に※・休日・出勤日は空欄・現在の月では「次の月」が押せない',
+        si.names && si.names.includes('山田 太郎') && si.names.includes('佐藤 花子') && !si.names.includes('山田') && si.t.some(([x, c]) => x === '振休' && c === 'rgb(123, 63, 160)') && si.t.some(([x, c]) => x === '午前休※' && c === 'rgb(178, 106, 0)') && si.t.some(([x]) => x === '休日') && si.t.filter(([x]) => x === '').length >= 40 && si.title.includes('2026年11月') && si.next === true, stInfo);
       // 月の休み予定表は、総務部(MS365グループ soumu@)の人にだけ表示する(2026-12-23・ユーザー指示)。判定 isAttendanceViewer を、グループの応答を差し替えて確認する
       const viewerOf = async (mode) => { // mode: 'soumu'=総務部に所属 / 'other'=所属せず / 'fail'=取得に失敗
         await br.evaluate(`(() => { window.__v = null; Auth.mode = 'entra'; Auth.getGraphToken = async () => 't';

@@ -1,6 +1,6 @@
 // 月の休み予定表ページ(2026-11-04追加。ユーザー指示)。出勤以外(休日・休暇・半休・時間休)を、社員×日の表で出す。振休は文字色を変える。
 // サーバー(src/jinjerShift.js)が jinjer の勤務予定・休暇から作った /api/shift-table だけを読む(画面からjinjerを直接呼ばない)。
-// 氏名は名字だけ。部門・並び順・列(吉村一建設/ゆめすみか)は社員名簿と同じ(orgData.js の loadOrgData を共用。出勤状況と同じ作り)。
+// 氏名は「姓 名」(半角スペース1つ。2026-12-23・ユーザー指示で名字だけから変更)。部門・並び順・列(吉村一建設/ゆめすみか)は社員名簿と同じ(orgData.js の loadOrgData を共用。出勤状況と同じ作り)。
 // 部門の取得が失敗・遅延しても表は止めない(先に部門なしで表示し、取得できたら部門分けに切り替える)。
 // 自動リフレッシュは共通方針(CLAUDE.md ルール11)に準拠: 5分間隔・非表示タブはスキップ・差分があるときだけ差し替え。
 'use strict';
@@ -20,8 +20,8 @@ function shiftMonth(m, n) {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-function surname(name) {
-  return String(name || '').trim().split(/[\s　]+/)[0] || '(氏名不明)';
+function shiftNameText(name) {
+  return String(name || '').trim().replace(/[\s　]+/g, ' ') || '(氏名不明)'; // 姓と名の間の空白(全角・半角・連続)を、半角スペース1つにそろえる
 }
 
 function ensureOrg() {
@@ -43,19 +43,19 @@ function buildShiftGroups(orgGroups, people) {
   const normName = s => String(s || '').replace(/[\s　]+/g, '');
   const byEmail = new Map(), byName = new Map();
   people.forEach(p => { if (p.email) byEmail.set(p.email.toLowerCase(), p); else if (normName(p.name)) byName.set(normName(p.name), p); });
-  if (!orgGroups) return people.length ? [{ dept: '', rows: people.map(p => ({ p, name: surname(p.name) })) }] : [];
+  if (!orgGroups) return people.length ? [{ dept: '', rows: people.map(p => ({ p, name: shiftNameText(p.name) })) }] : [];
   const placed = new Set();
   const groups = [];
   orgGroups.forEach(g => {
     const rows = [];
     g.members.forEach(m => {
       const p = m.email ? byEmail.get(m.email.toLowerCase()) : byName.get(normName(m.name));
-      if (p) { placed.add(p); rows.push({ p, name: surname(m.name || p.name) }); }
+      if (p) { placed.add(p); rows.push({ p, name: shiftNameText(m.name || p.name) }); }
     });
     if (rows.length) groups.push({ dept: g.dept, rows });
   });
   const others = people.filter(p => !placed.has(p) && Object.values(p.cells).some(c => c.t === 'leave'))
-    .map(p => ({ p, name: surname(p.name) }));
+    .map(p => ({ p, name: shiftNameText(p.name) }));
   if (others.length) groups.push({ dept: 'その他', rows: others });
   return groups;
 }
@@ -73,7 +73,7 @@ function cellHtml(c, date, today) {
 function tableHtml(data, groups) {
   const [y, m] = data.month.split('-').map(Number);
   const dates = Array.from({ length: data.days }, (_, i) => `${data.month}-${String(i + 1).padStart(2, '0')}`);
-  const nameCol = 'position:sticky;left:0;z-index:1;background:#ffffff;min-width:84px;max-width:110px;padding:5px 10px;font-size:12px;font-weight:700;color:#1c2b3a;white-space:nowrap;border-bottom:1px solid #f2f5f9;border-right:1px solid #e1e8f0';
+  const nameCol = 'position:sticky;left:0;z-index:1;background:#ffffff;min-width:112px;max-width:160px;padding:5px 10px;font-size:12px;font-weight:700;color:#1c2b3a;white-space:nowrap;border-bottom:1px solid #f2f5f9;border-right:1px solid #e1e8f0';
   const head = dates.map((date, i) => {
     const dow = new Date(y, m - 1, i + 1).getDay();
     const color = dow === 0 ? '#c05a5a' : dow === 6 ? '#2e6fc0' : '#4a5b6c';
