@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>社内ポータル 利用ガイド</title>
+<style>
+  :root { --main:#1e5fa8; --dark:#16497f; --light:#eaf2fb; --line:#d5dde8; --text:#1f2933; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f4f6f9; color:var(--text); font-family:"Yu Gothic UI","Meiryo","Hiragino Sans",sans-serif; line-height:1.8; font-size:16px; }
+  header { background:var(--main); color:#fff; padding:28px 20px; }
+  header .inner, main, nav .inner { max-width:900px; margin:0 auto; }
+  header h1 { margin:0 0 6px; font-size:26px; }
+  header p { margin:0; opacity:.9; font-size:14px; }
+  nav { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  nav .inner { display:flex; flex-wrap:wrap; gap:4px 16px; padding:10px 20px; font-size:13.5px; }
+  nav a { color:var(--main); text-decoration:none; font-weight:700; }
+  nav a:hover { text-decoration:underline; }
+  main { padding:24px 20px 60px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:24px 28px; margin-bottom:22px; }
+  h2 { margin:0 0 14px; font-size:21px; color:var(--dark); border-left:6px solid var(--main); padding-left:12px; }
+  h3 { margin:24px 0 8px; font-size:17px; color:var(--dark); }
+  p { margin:8px 0; }
+  ul, ol { margin:8px 0; padding-left:1.4em; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:15px; }
+  th, td { border:1px solid var(--line); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--light); white-space:nowrap; }
+  .steps { list-style:none; counter-reset:s; padding:0; margin:12px 0; }
+  .steps li { counter-increment:s; display:flex; gap:14px; align-items:flex-start; padding:10px 0; border-bottom:1px dashed var(--line); }
+  .steps li:last-child { border-bottom:none; }
+  .steps li::before { content:counter(s); flex:none; width:32px; height:32px; border-radius:50%; background:var(--main); color:#fff; font-weight:700; text-align:center; line-height:32px; }
+  .note, .warn { border-radius:8px; padding:12px 16px; margin:14px 0; font-size:15px; }
+  .note { background:var(--light); border-left:5px solid var(--main); }
+  .warn { background:#fff4e5; border-left:5px solid #e08a00; }
+  .note strong, .warn strong { display:block; margin-bottom:2px; }
+  .url { display:inline-block; background:var(--light); border:1px solid var(--line); border-radius:6px; padding:4px 12px; font-weight:700; }
+  .menu { background:var(--main); color:#fff; border-radius:8px; padding:12px 16px; margin:12px 0; display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; font-size:14px; }
+  .menu b { margin-right:10px; font-size:15px; }
+  .btn { display:inline-block; background:var(--main); color:#fff; border-radius:6px; padding:1px 10px; font-weight:700; font-size:14px; }
+  .btn.red { background:#d64545; }
+  .tag { display:inline-block; border-radius:4px; padding:0 8px; font-size:13px; font-weight:700; color:#fff; }
+  .tag.new { background:#d64545; } .tag.imp { background:#e08a00; } .tag.wait { background:#8a94a0; }
+  .req { color:#c0392b; font-weight:700; }
+  .lead { color:#4a5663; }
+  footer { text-align:center; color:#6b7785; font-size:13px; padding-bottom:30px; }
+  @media (max-width:600px) { section { padding:18px 16px; } th { white-space:normal; } }
+  @media print { nav { display:none; } body { background:#fff; } section { break-inside:avoid; border:none; padding:0 0 10px; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="inner">
+    <div style="font-size:13px;opacity:.9;margin-bottom:4px"><a href="../index.html" style="color:#fff">ポータルへ戻る</a> ＞ <a href="index.html" style="color:#fff">利用ガイド 目次(画面別)</a></div>
+    <h1>社内ポータル 利用ガイド</h1>
+    <p>対象: 全社員 / 2026年12月版　※本文中の名前・予定は、説明用の例です</p>
+  </div>
+</header>
+
+<nav>
+  <div class="inner">
+    <a href="#about">1. ポータルとは</a>
+    <a href="#signin">2. サインイン</a>
+    <a href="#screen">3. 画面の見方</a>
+    <a href="#home">4. ホーム</a>
+    <a href="#schedule">5. スケジュール</a>
+    <a href="#rooms">6. 会議室・社用車の予約</a>
+    <a href="#staff">7. スタッフ予定</a>
+    <a href="#members">8. 社員名簿・組織図</a>
+    <a href="#calendar">9. 年間カレンダー</a>
+    <a href="#newsletter">10. 社内報</a>
+    <a href="#itsupport">11. ITサポートデスク</a>
+    <a href="#mobile">12. スマホで使う</a>
+  </div>
+</nav>
+
+<main>
+
+<!-- 1 -->
+<section id="about">
+  <h2>1. 社内ポータルとは</h2>
+  <p>会社からのお知らせや、自分・同僚の予定、会議室や社用車の予約を、1つの画面でまとめて確認できる社内向けのサイトです。</p>
+  <table>
+    <tr><th>やりたいこと</th><th>使う画面</th><th>案内</th></tr>
+    <tr><td>会社からのお知らせ・今日の予定・社内の各システムへのリンクを見る</td><td>ホーム</td><td><a href="#home">4章</a></td></tr>
+    <tr><td>自分の予定を登録する・変更する</td><td>スケジュール</td><td><a href="#schedule">5章</a></td></tr>
+    <tr><td>会議室・社用車を予約する</td><td>スケジュール / 会議室予約</td><td><a href="#rooms">6章</a></td></tr>
+    <tr><td>同じ部署・展示場の人の予定を見る</td><td>スタッフ予定</td><td><a href="#staff">7章</a></td></tr>
+    <tr><td>社員の部署・連絡先・組織図を調べる</td><td>社員名簿 / 組織図</td><td><a href="#members">8章</a></td></tr>
+    <tr><td>祝日・行事・出社日(班)を確認する</td><td>年間カレンダー</td><td><a href="#calendar">9章</a></td></tr>
+    <tr><td>社内報を読む</td><td>社内報</td><td><a href="#newsletter">10章</a></td></tr>
+    <tr><td>パソコンやシステムで困ったとき</td><td>ITサポートデスク(ホーム)</td><td><a href="#itsupport">11章</a></td></tr>
+  </table>
+  <div class="note"><strong>画面ごとの詳しい説明</strong>各画面の見方や操作は、<a href="index.html">利用ガイド(画面別)</a>で、さらに詳しく説明しています。</div>
+</section>
+
+<!-- 2 -->
+<section id="signin">
+  <h2>2. サインインのしかた</h2>
+  <ol class="steps">
+    <li><div>ブラウザ(Edge や Chrome など)を開き、次のアドレスにアクセスします。<br><span class="url">https://portal.yoshimuraichi.co.jp</span></div></li>
+    <li><div>サインイン画面で、<strong>会社のメールアドレス</strong>とパスワードを入力します。</div></li>
+    <li><div>ホーム画面が表示されたら、サインイン完了です。</div></li>
+  </ol>
+  <div class="note"><strong>ポイント</strong>ポータル専用のIDやパスワードはありません。普段お使いの会社のメールアドレス(Microsoft 365 のアカウント)でサインインします。ブラウザのお気に入りに登録しておくと便利です。</div>
+
+  <h3>サインアウト(ログアウト)</h3>
+  <p>画面右上の自分の名前を押すとメニューが開きます。「ログアウト」を押すとサインアウトします。共用のパソコンを使ったときは、必ずログアウトしてください。</p>
+
+  <h3>うまくサインインできないとき</h3>
+  <table>
+    <tr><th>状況</th><th>対処</th></tr>
+    <tr><td>画面が真っ白のまま進まない</td><td>ブラウザを閉じて開き直し、もう一度アクセスしてください</td></tr>
+  </table>
+</section>
+
+<!-- 3 -->
+<section id="screen">
+  <h2>3. 画面の見方(共通)</h2>
+  <p>どの画面でも、上部に同じメニューが表示されます。</p>
+  <div class="menu"><b>吉村一建設/ゆめすみか ポータル</b><span>ホーム</span><span>社員名簿</span><span>組織図</span><span>年間カレンダー</span><span>スケジュール</span><span>スタッフ予定</span><span>社内報</span><span style="margin-left:auto">○○さん ▾</span></div>
+  <ul>
+    <li>左上の「<strong>吉村一建設/ゆめすみか ポータル</strong>」を押すと、いつでもホームに戻れます。</li>
+    <li>見たい画面の名前を押すと、その画面に切り替わります。</li>
+    <li>右上の名前を押すと、ログアウトなどのメニューが開きます。</li>
+    <li>画面を下にスクロールしても、上部のバーは表示されたままです。</li>
+  </ul>
+  <div class="note"><strong>ポイント</strong>予定などの情報は、約2分ごとに自動で最新の内容に更新されます。入力中の画面が勝手に閉じることはありません。</div>
+</section>
+
+<!-- 4 -->
+<section id="home">
+  <h2>4. ホーム</h2>
+  <p class="lead">ログインして最初に表示される画面です。毎日、ここで必要な情報を確認できます。</p>
+
+  <h3>あいさつ・出社日のお知らせ</h3>
+  <p>画面上部に「こんにちは、○○さん」と表示されます。吉村一建設の社員で、今日がご自身の班の出勤日にあたるときは、横に「○班出勤日」と表示されます。表示を押すと、今日の出勤者の一覧が見られます。</p>
+
+  <h3>お知らせ</h3>
+  <ul>
+    <li>会社からのお知らせが、新しい順に並びます。<span class="tag imp">重要</span> のお知らせは、いつも一番上に表示されます。</li>
+    <li>掲載から7日間は <span class="tag new">NEW</span> が付きます。</li>
+    <li>お知らせを押すと、詳細が開きます。PDF・Word・Excel などが添付されている場合は、📎のファイル名を押してダウンロードできます。</li>
+    <li>掲載期限が過ぎたお知らせは、ホームから消え、「<strong>過去のお知らせ</strong>」ボタンから見られます。</li>
+  </ul>
+
+  <h3>全社スケジュール</h3>
+  <p>全社の行事や予定を、月ごとに表示します。「‹ ›」で月を前後に動かし、「今月」で今月に戻れます。「年間予定表」を押すと、全期間の一覧が開きます。</p>
+
+  <h3>今日の予定</h3>
+  <ul>
+    <li>自分の今日の予定が表示されます。</li>
+    <li>自分が作成した予定を押すと、その予定の変更画面が開きます。</li>
+    <li>「<span class="btn red">予定作成/詳細確認</span>」を押すと、スケジュール画面に移動します。</li>
+  </ul>
+
+  <h3>業務システムリンク・社内規程</h3>
+  <ul>
+    <li>よく使う社内システムや、社内規程へのリンクが、タイルで並びます。押すとそのページが開きます。</li>
+    <li><strong>パソコンでは、タイルをドラッグして並べ替えられます。</strong>並べ替えた順番はあなただけに反映され、次回以降も保たれます。</li>
+  </ul>
+
+  <h3>枠の並べ替え(パソコンのみ)</h3>
+  <p>お知らせ・今日の予定などの枠は、各枠の左上のつまみ(⋮⋮)をドラッグして、好きな位置に移動できます。並びは自分用に保存されます。</p>
+</section>
+
+<!-- 5 -->
+<section id="schedule">
+  <h2>5. スケジュール</h2>
+  <p class="lead">自分の予定の確認・登録・変更を行います。会議室・社用車の予約もここからできます。</p>
+
+  <h3>画面の見方</h3>
+  <table>
+    <tr><th>場所</th><th>内容</th></tr>
+    <tr><td>日付の切り替え「‹ ›」「今日」</td><td>前後の日に移動します。「今日」で今日に戻ります</td></tr>
+    <tr><td><span class="btn">＋予定を作成</span></td><td>予定の入力画面を開きます</td></tr>
+    <tr><td>自分の予定</td><td>選んでいる日の、自分の予定です</td></tr>
+    <tr><td>今週の予定</td><td>日曜日始まりの1週間の予定です。「‹ ›」で週を動かし、「今週」で戻れます。日の行を押すと、その日に切り替わります</td></tr>
+    <tr><td>会議室・社用車の空き状況</td><td>右側の枠です。切り替えタブ(吉村一建設会議室 / ゆめすみか展示場 / 社用車)で表示を変え、件名や予約した人も確認できます</td></tr>
+  </table>
+
+  <h3>予定を入力する(会議室・社用車を使わない場合)</h3>
+  <ol class="steps">
+    <li><div>上部メニューの「<strong>スケジュール</strong>」を押します。(ホームの「今日の予定」の「予定作成/詳細確認」からも開けます)</div></li>
+    <li><div>画面上部の青いボタン <span class="btn">＋予定を作成</span> を押します。</div></li>
+    <li><div>件名・日付・時間などを入力し、「<strong>作成する</strong>」を押します。</div></li>
+    <li><div>「自分の予定」と「今週の予定」に表示されたことを確認します。</div></li>
+  </ol>
+
+  <h3>入力する項目</h3>
+  <table>
+    <tr><th>項目</th><th>説明</th><th>必須</th></tr>
+    <tr><td>件名 / お客様名</td><td>予定の名前を入力します</td><td class="req">必須</td></tr>
+    <tr><td>内容</td><td>目的や議題などのメモを入力できます。URLを書くと、編集画面の「内容」の下にリンクが表示されます</td><td>任意</td></tr>
+    <tr><td>日付</td><td>初めは、スケジュール画面で選んでいた日が入っています</td><td class="req">必須</td></tr>
+    <tr><td>開始・終了</td><td>30分単位で選びます。開始を選ぶと、終了は自動で1時間後になります</td><td class="req">必須</td></tr>
+    <tr><td>参加者</td><td>「社内メンバー」は、名前の一部(姓・名)やメールアドレスで検索して選べます。社外のお客様などは「外部参加者」に自由に入力します</td><td>任意</td></tr>
+    <tr><td>会議室・社用車</td><td>予約しない場合は「使用しない」のままにします。予約する場合は <a href="#rooms">6章</a> をご覧ください</td><td>-</td></tr>
+    <tr><td>区分</td><td>ゆめすみか展示場の会議室を選んだときだけ表示される、打ち合わせの区分(初回など)です</td><td>任意</td></tr>
+  </table>
+
+  <div class="note"><strong>ポイント</strong>ポータルで入力した予定は、スタッフ予定の画面にも表示されます。同じ展示場・部署の人が、あなたの予定を確認できます。</div>
+
+  <h3>予定を変更する・削除する</h3>
+  <ul>
+    <li>「自分の予定」「今週の予定」に表示されている予定を押すと、変更画面が開きます。内容を直して保存、または削除ができます。</li>
+    <li>変更・削除できるのは、<strong>自分が作成した予定</strong>です。他の人が作成した予定(会議の招待など)は、ここでは変更できません。</li>
+  </ul>
+</section>
+
+<!-- 6 -->
+<section id="rooms">
+  <h2>6. 会議室・社用車の予約</h2>
+  <p class="lead">会議室・社用車の予約は、予定の入力と同時に行えます。予約すると、会議室や社用車の予定表にも反映されます。</p>
+
+  <h3>予定の入力と同時に予約する</h3>
+  <ol class="steps">
+    <li><div>スケジュール画面で <span class="btn">＋予定を作成</span> を押し、件名・日付・時間を入力します。</div></li>
+    <li><div>「会議室・社用車」の欄で、種類(<strong>ゆめすみか展示場 / 吉村一建設会議室 / 社用車</strong>)を選びます。</div></li>
+    <li><div>拠点(区分け・部門)を選ぶと、「会議室」の欄に<strong>その時間帯に空いているものだけ</strong>が表示されます。使うものを選びます。</div></li>
+    <li><div>「作成する」を押します。</div></li>
+  </ol>
+  <div class="note"><strong>ポイント</strong>社長室・会長室・専務室のように1室だけの区分けは、空いていれば最初から選択されています。</div>
+
+  <h3>空き状況を見てから予約する</h3>
+  <p>スケジュール画面の右側「会議室・社用車の空き状況」で、タブを切り替えて予約状況を確認できます。枠の下の「<strong>(選択中のタブ)を予約する →</strong>」を押すと、1か月分のカレンダーで予約状況を確認しながら予約できる画面が開きます。</p>
+  <ul>
+    <li>カレンダーの日を押すと、その日の予約状況が開きます。</li>
+    <li>予約フォームには、件名・内容に加えて、社内メンバーと外部参加者を入力できます。</li>
+    <li>ゆめすみか展示場の画面では、その日の予約を Excel に書き出せる「Excel出力」ボタンがあります。</li>
+  </ul>
+
+  <h3>予約の状態を表すマーク</h3>
+  <table>
+    <tr><th>表示</th><th>意味</th></tr>
+    <tr><td><span class="tag wait">承諾待ち</span>(半透明)</td><td>会議室の確認中です。しばらくすると確定します</td></tr>
+    <tr><td><span class="tag wait">自動辞退</span></td><td>同じ時間に先約があるなどの理由で、予約が取れませんでした。別の時間や会議室で取り直してください</td></tr>
+  </table>
+
+  <h3>予約を変更する・取り消す</h3>
+  <ul>
+    <li>変更・取消ができるのは、<strong>予約を作った本人</strong>です(繰り返しの予定を除く)。</li>
+    <li>展示場・区分け・部門ごとに決まった担当者は、他の人の予約も取り消せます。</li>
+    <li>日をまたぐ予約は、時間の変更ができません(取消はできます)。</li>
+  </ul>
+
+  <div class="warn"><strong>注意</strong>
+    <ul style="margin:4px 0 0">
+      <li>過去の日時の会議室・社用車は予約できません。必ず未来の日時で入力してください。</li>
+      <li>送信の直前に空き状況を確認し、すでに予約が入っている場合は、予定自体が作成されずエラーが表示されます。別の時間や会議室を選び直してください。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 7 -->
+<section id="staff">
+  <h2>7. スタッフ予定</h2>
+  <p class="lead">同じ展示場・部署のメンバーが、いつどんな予定なのかを、2週間分まとめて確認できます。</p>
+  <ol class="steps">
+    <li><div>上部メニューの「<strong>スタッフ予定</strong>」を押します。</div></li>
+    <li><div>画面上部の「吉村一建設 | ゆめすみか」で、会社を切り替えられます。(ゆめすみかのアカウントでは、最初からゆめすみかが開きます)</div></li>
+    <li><div>部署(吉村一建設)・展示場(ゆめすみか)のタブを押して、見たいグループを選びます。最初は、ご自身が所属するグループが開きます。</div></li>
+  </ol>
+
+  <h3>表の見方</h3>
+  <table>
+    <tr><th>項目</th><th>説明</th></tr>
+    <tr><td>列</td><td>日付(2週間分)です。日付を押すと、その日の会議室の予約状況が下に表示されます</td></tr>
+    <tr><td>行</td><td>メンバーです。名前の列は、左右にスクロールしても左に固定されます。並びは五十音順です</td></tr>
+    <tr><td>マスの中</td><td>その日の予定の時間と件名です。複数あるときは並んで表示されます</td></tr>
+    <tr><td>「‹ ›」「今日」</td><td>2週間ずつ前後に動かします。「今日」で今日を含む2週間に戻ります</td></tr>
+  </table>
+
+  <div class="note"><strong>ポイント</strong>表の下には、会議室の予約状況も表示されます(吉村一建設は区分けごと、ゆめすみかは展示場ごと)。</div>
+  <div class="warn"><strong>注意</strong>「取得失敗」と表示される人は、予定を読み込めませんでした。しばらくしてからもう一度開き直してください。</div>
+</section>
+
+<!-- 8 -->
+<section id="members">
+  <h2>8. 社員名簿・組織図</h2>
+
+  <h3>社員名簿</h3>
+  <p>上部メニューの「<strong>社員名簿</strong>」で、部門ごとのメンバーを一覧で確認できます。</p>
+  <ul>
+    <li>左側が「吉村一建設」、右側が「ゆめすみか」です。</li>
+    <li>氏名・メールアドレス・電話番号が表示されます。並び順は五十音順です。</li>
+    <li>会長・社長・専務などの役員は、一番上に表示されます。</li>
+  </ul>
+
+  <h3>組織図</h3>
+  <p>上部メニューの「<strong>組織図</strong>」で、会社の組織を図で確認できます。部門ごとの人数も表示されます。「PDFで保存(印刷)」ボタンで、A3横の用紙に印刷できます。</p>
+  <div class="note"><strong>ポイント</strong>組織図は、パソコンの大きな画面での利用をおすすめします(スマホでは表示されません)。</div>
+</section>
+
+<!-- 9 -->
+<section id="calendar">
+  <h2>9. 年間カレンダー</h2>
+  <p>上部メニューの「<strong>年間カレンダー</strong>」で、祝日・会社の行事・出社日(班)を月単位で確認できます。</p>
+  <ul>
+    <li>上部のタブで、日曜定休・水曜定休を切り替えられます。最初は、ご自身の区分が開きます。</li>
+    <li>データが登録されていない日は、空欄で表示されます。</li>
+  </ul>
+  <table>
+    <tr><th>色・表示</th><th>意味</th></tr>
+    <tr><td>青い日付(薄い青の背景)</td><td>定休日の曜日です</td></tr>
+    <tr><td>赤い日付(薄い赤の背景)</td><td>祝日などの休み、出勤日(出勤番)です</td></tr>
+    <tr><td>オレンジの日付</td><td>お盆休み・年末年始休暇です</td></tr>
+    <tr><td>緑の文字枠</td><td>班の出勤番(「○班出勤」)です</td></tr>
+  </table>
+</section>
+
+<!-- 10 -->
+<section id="newsletter">
+  <h2>10. 社内報</h2>
+  <p>上部メニューの「<strong>社内報</strong>」を押すと、新しいタブで社内報が開きます。ポータルにサインインしていれば、社内報側でのIDやパスワードの入力は必要ありません。</p>
+</section>
+
+<!-- 11 -->
+<section id="itsupport">
+  <h2>11. ITサポートデスク(システムで困ったとき)</h2>
+  <p>パソコンやシステムのトラブルは、ホームの「<strong>ITサポートデスク(システムで困ったら)</strong>」を押して案内をご覧ください。</p>
+  <table>
+    <tr><th>窓口</th><td>NTTドコモビジネス「まるごとサポート」</td></tr>
+    <tr><th>電話番号</th><td>0120-160-510(スマホでは、番号を押すと発信できます)</td></tr>
+    <tr><th>受付時間</th><td>9:00〜17:30 年中無休</td></tr>
+    <tr><th>お伝えする内容</th><td>会社名(株式会社吉村一建設。来夢エンジニア・ゆめすみかの方も同じです)/代表電話 072-235-0488 /氏名/会社の携帯番号</td></tr>
+  </table>
+</section>
+
+<!-- 12 -->
+<section id="mobile">
+  <h2>12. スマホで使う</h2>
+  <p>スマホのブラウザからも、同じアドレスで利用できます。画面の幅に合わせて、表示が自動で縦並びになります。</p>
+  <ul>
+    <li>上部のメニューは、左上の「☰」を押すと開きます。</li>
+    <li>ホーム・スケジュール・社員名簿・年間カレンダー・本日の出勤者は、スマホ向けの表示に対応しています。</li>
+    <li>次の機能は画面が大きいほうが使いやすいため、パソコンでの利用をおすすめします。<br>
+        組織図(スマホでは表示されません)/ 会議室予約 / スタッフ予定の表</li>
+    <li>ホームの枠やタイルのドラッグでの並べ替えは、パソコンだけで行えます。</li>
+  </ul>
+</section>
+
+
+</main>
+<footer>社内ポータル 利用ガイド 2026年12月版</footer>
+</body>
+</html>

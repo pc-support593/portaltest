@@ -307,6 +307,7 @@ const PORTAL_PAGES = [
   { title: 'システム案内(案B)', url: 'system-guide-b.html', keywords: ['システム', 'IT', 'PC', 'ネットワーク', 'Wi-Fi', 'VPN', 'MS365', 'パスワード', 'jinjer', 'ジンジャー', '困った', 'ヘルプ'] },
   { title: 'システム案内(案C)', url: 'system-guide-c.html', keywords: ['システム', 'IT', 'PC', 'ネットワーク', 'Wi-Fi', 'VPN', 'MS365', 'パスワード', 'jinjer', 'ジンジャー', '困った', 'ヘルプ'] },
   { title: '社内報', url: 'igrace-login.html', keywords: ['社内報', 'ニュース', 'GRACE', 'igrace'] },
+  { title: '利用ガイド', url: 'guide/index.html', keywords: ['利用ガイド', '使い方', '操作', 'マニュアル', '手引き', 'ヘルプ', '説明'] },
   { title: '管理画面', url: 'admin.html', keywords: ['管理', 'admin', 'お知らせ編集'] }
 ];
 
@@ -376,7 +377,9 @@ const PORTAL_NAV = [
   // システム案内(2026-10-19・ユーザー依頼): 案B(記事型)と案C(外部リンク型)の枠組みを、テスト環境で見比べるための仮のメニュー。案が決まったら1つに統合する
   { label: 'システム案内B', href: 'system-guide-b.html' },
   { label: 'システム案内C', href: 'system-guide-c.html' },
-  { label: '社内報', href: 'igrace-login.html', external: true }
+  { label: '社内報', href: 'igrace-login.html', external: true },
+  // 利用ガイド(2026-12-23・ユーザー依頼。テスト環境のみ): 画面別の使い方の説明(public/guide/。静的なHTML)。ガイドのページにはポータルのヘッダーが無いため、新しいタブで開く
+  { label: '利用ガイド', href: 'guide/index.html', external: true }
   // 「管理」は、右上のユーザー名のメニュー(setupUserMenu)の中に移した(2026-10-11・ユーザー指示)
 ];
 
