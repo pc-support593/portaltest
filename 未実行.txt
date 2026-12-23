@@ -2145,3 +2145,6 @@
    実施: shiftTable.js の氏名を「姓 名」(空白を半角スペース1つにそろえる。関数名は common.js の displayName と衝突しないよう shiftNameText)に変更。名前の列の幅を 84〜110px から 112〜160px に。tests/browser.js の期待値を更新。npm test 全て成功(browser 242)。サーバー・DBの変更なし。
    注意: 同じ push に、245番(月の休み予定表を総務部の人にだけ表示)のコミット(0eed52c)も含まれる。テスト環境で確認するアカウントは、総務部(soumu@)に入っている必要がある(入っていないと「この画面は、総務部の方のみ表示できます。」と出る)。
    状態: テスト環境に反映(push)。判断はユーザー。本番は未反映(判断後に指示を受けてから。画面のファイルのみ・再起動不要)。
+
+   追加(2026-12-23・ユーザー依頼「本番環境に反映」): /check Portal リリース=条件付きOK(記録 _governance/reviews/2026-12-23_Portal_リリース_休み予定表.md)。指摘2(総務部の人が一時的な失敗で案内に当たる)と指摘3(判定中に枠が見える)に対応(shiftTable.js・shift-table.html)。本番へは shiftTable.js・shift-table.html・common.js の isAttendanceViewer の追加(3ファイルを同時に pull)。attendance.html は持ち込まない。再起動なし。
+   戻し方(本番): 本番リポジトリの反映コミットを git revert → サーバーで git pull --ff-only。shiftTable.js だけ旧版に戻しても、公開範囲は反映前(全員がURLで見られる)に戻る。DB・サーバーの変更なし。反映後は、古い common.js がキャッシュに残る人は Ctrl+F5(再読み込み)で直る。

@@ -154,15 +154,18 @@ function go(n) {
     await Auth.init();
     // 総務部以外には、画面の内容を出さず、データも取得しない(2026-12-23・ユーザー指示。画面の表示だけの制御=サーバーのAPIは変更なし)
     if (!(await isAttendanceViewer())) {
-      el('st-main').innerHTML = '<p style="margin:40px 0;text-align:center;font-size:14px;color:#6b7d8f">この画面は、総務部の方のみ表示できます。<br><a href="index.html" style="color:#1e5fa8">← ポータルへ戻る</a></p>';
+      el('st-main').innerHTML = '<p style="margin:40px 0;text-align:center;font-size:14px;color:#6b7d8f">この画面は、総務部の方のみ表示できます。<br><span style="font-size:12px">総務部の方でも表示されない場合は、ページを再読み込みしてください。</span><br><a href="index.html" style="color:#1e5fa8">← ポータルへ戻る</a></p>';
+      el('st-main').style.visibility = '';
       return;
     }
+    el('st-main').style.visibility = ''; // 判定が済むまで(最大5秒)は、画面の枠を隠しておく
     el('st-prev').addEventListener('click', () => go(-1));
     el('st-next').addEventListener('click', () => go(1));
     setInterval(() => { if (!document.hidden) load({ silent: true }); }, 5 * 60 * 1000);
     await load();
   } catch (e) {
     console.error(e);
+    el('st-main').style.visibility = '';
     el('st-body').innerHTML = `<p style="margin:0;padding:18px 20px;font-size:13px;color:#c05a5a">読み込みに失敗しました: ${esc(e.message || e)}</p>`;
   }
 })();
