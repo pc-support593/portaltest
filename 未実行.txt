@@ -2148,3 +2148,4 @@
 
    追加(2026-12-23・ユーザー依頼「本番環境に反映」): /check Portal リリース=条件付きOK(記録 _governance/reviews/2026-12-23_Portal_リリース_休み予定表.md)。指摘2(総務部の人が一時的な失敗で案内に当たる)と指摘3(判定中に枠が見える)に対応(shiftTable.js・shift-table.html)。本番へは shiftTable.js・shift-table.html・common.js の isAttendanceViewer の追加(3ファイルを同時に pull)。attendance.html は持ち込まない。再起動なし。
    戻し方(本番): 本番リポジトリの反映コミットを git revert → サーバーで git pull --ff-only。shiftTable.js だけ旧版に戻しても、公開範囲は反映前(全員がURLで見られる)に戻る。DB・サーバーの変更なし。反映後は、古い common.js がキャッシュに残る人は Ctrl+F5(再読み込み)で直る。
+   実施(2026-12-23・ユーザー指示「本番環境に反映」): 本番リポジトリ yoshimura-portal-prod に 6c6c4b9 を push(shiftTable.js・shift-table.html・common.js の isAttendanceViewer の追加。attendance.html は持ち込まず)。サーバー(/opt/portal/app)で git pull --ff-only(7d025a3→6c6c4b9)。再起動なし(サービスは起動したまま)。スナップショットは取っていない(画面のファイルのみ・DB変更なし)。公開URLで、3ファイルとも新しい内容、ホーム・利用ガイド200、/api/shift-table は未サインインで401を確認。**実際のMS365での表示(総務部の人=表が出る・それ以外=案内が出る)は未確認**。245番・247番とも、本番反映済み。
