@@ -152,6 +152,11 @@ function go(n) {
 (async function init() {
   try {
     await Auth.init();
+    // 総務部以外には、画面の内容を出さず、データも取得しない(2026-12-23・ユーザー指示。画面の表示だけの制御=サーバーのAPIは変更なし)
+    if (!(await isAttendanceViewer())) {
+      el('st-main').innerHTML = '<p style="margin:40px 0;text-align:center;font-size:14px;color:#6b7d8f">この画面は、総務部の方のみ表示できます。<br><a href="index.html" style="color:#1e5fa8">← ポータルへ戻る</a></p>';
+      return;
+    }
     el('st-prev').addEventListener('click', () => go(-1));
     el('st-next').addEventListener('click', () => go(1));
     setInterval(() => { if (!document.hidden) load({ silent: true }); }, 5 * 60 * 1000);

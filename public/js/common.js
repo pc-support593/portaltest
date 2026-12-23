@@ -623,6 +623,14 @@ async function showAttendanceLinks() {
   els.forEach(a => { if (!a.dataset.menuFeature || features[a.dataset.menuFeature]) a.style.display = ''; }); // 出勤状況など、そのサーバーで無効な機能の項目は出さない
 }
 
+/** 総務部(MS365グループ soumu@)のメンバーか。「出勤関連」の画面(月の休み予定表など)を表示してよい人かの判定(2026-12-23・ユーザー指示:
+    総務部以外には、画面の内容を表示しない)。devモードは常に true。グループを取得できない・5秒以内に返らないときは false(安全側=表示しない)。
+    **画面の表示だけの制御**: サーバー側のAPIは、サインイン済みなら誰でも呼べる(サーバーはMS365のグループを読めないため)。 */
+async function isAttendanceViewer() {
+  if (Auth.mode !== 'entra') return true;
+  return (await fetchMyGroupMails()).has(ATTENDANCE_NAV_GROUP);
+}
+
 setupPortalHeader();
 
 // ---- 添付ファイル(お知らせ・全社スケジュール。2026-10-08) ----
