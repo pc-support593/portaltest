@@ -173,7 +173,7 @@ const { check, done } = makeChecker('jinjer');
     check('休みの判定(店舗): 今日の行が見る店舗以外(設計企画部など)だけなら休日', stm['40'] === 'holiday', JSON.stringify(stm));
     check('休みの判定(店舗): ゆめすみか・来夢エンジニアの行は出勤予定。古い店舗と並んでいても、見る店舗の行があれば出勤予定', !('41' in stm) && !('42' in stm) && !('43' in stm), JSON.stringify(stm));
     check('休みの判定(店舗): 見る店舗の行が1つも無い人は出さない。店舗の情報が無い行・前後に空白のある名前は出勤予定', !('44' in stm) && !('45' in stm) && !('46' in stm), JSON.stringify(stm));
-    check('休みの判定(店舗): workRowsOf は見る店舗の行だけを返す', offs.workRowsOf({ work_schedules: [srow(today, '設計企画部'), srow(today, '吉村一建設'), srow(today, 'ライトウエスト')] }).length === 1 && offs.WORK_STORE_NAMES.join() === '吉村一建設,ゆめすみか,来夢エンジニア');
+    check('休みの判定(店舗): workRowsOf は見る店舗の行だけを返す', offs.workRowsOf({ work_schedules: [srow(today, '設計企画部'), srow(today, '吉村一建設'), srow(today, 'ライトウエスト'), srow(today, 'ライトウェスト')] }).length === 3 && offs.WORK_STORE_NAMES.join() === '吉村一建設,ゆめすみか,来夢エンジニア,ライトウエスト,ライトウェスト');
     // 同じ日に複数の休暇があるとき
     const lv = (id, st, span) => ({ employee_id: id, requested_day_offs: [{ date: today, status: st, day_off_classification: { name: 'x' }, duration_classification: span }] });
     const pm = { id: '1', name: '半休', start_time: today + ' 14:00:00', end_time: today + ' 18:00:00' };
