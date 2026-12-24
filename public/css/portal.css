@@ -239,3 +239,24 @@ input::placeholder, textarea::placeholder { color: #8fa3bd; }
 .my-add .plus { font-size: 20px; line-height: 1; }
 .my-add[disabled] { cursor: default; opacity: .6; border-color: #dfe8f0; }
 .my-add[disabled]:hover { background: transparent; color: #6b7d8f; border-color: #dfe8f0; }
+
+/* クリスマスの飾り(common.js の setupXmasHeader。期間外はクラスが付かないので何も変わらない) */
+header.xmas {
+  background-image:
+    radial-gradient(circle at 12px 10px, rgba(255,255,255,.55) 1.5px, transparent 2px),
+    radial-gradient(circle at 44px 30px, rgba(255,255,255,.4) 1.2px, transparent 1.8px),
+    radial-gradient(circle at 76px 16px, rgba(255,255,255,.5) 1.6px, transparent 2.1px),
+    radial-gradient(circle at 104px 40px, rgba(255,255,255,.35) 1.2px, transparent 1.8px) !important;
+  background-size: 120px 54px !important;
+  background-repeat: repeat !important;
+}
+header.xmas::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 5px; pointer-events: none;
+  background:
+    radial-gradient(circle at 10px 0, #d62f2f 4px, transparent 4.5px) 0 0 / 40px 5px repeat-x,
+    radial-gradient(circle at 30px 0, #f2c230 4px, transparent 4.5px) 0 0 / 40px 5px repeat-x,
+    linear-gradient(#1f8a4d, #1f8a4d) 0 0 / 100% 1px no-repeat;
+}
+.xmas-hat { position: absolute; left: -7px; top: -13px; width: 24px; height: 20px; transform: rotate(-14deg); pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.xmas-tree { font-size: 14px; }
+@media print { header.xmas::after, .xmas-hat { display: none; } }

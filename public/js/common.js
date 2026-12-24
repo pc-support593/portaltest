@@ -513,6 +513,29 @@ function setupMobileMenu(header) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
 
+/** 季節の飾り(クリスマス)。日本時間の月日が XMAS_FROM〜XMAS_TO の間だけ、ヘッダーに飾りを付ける(期間外は何もしない=自動で元に戻る)。
+    期間を変えるときはこの2つの定数(MM-DD)を直す。画面のファイルだけの変更で、再起動は要らない */
+const XMAS_FROM = '12-01';
+const XMAS_TO = '12-31';
+function isXmasSeason(date) {
+  const md = jstDateKey(date || new Date()).slice(5);
+  return md >= XMAS_FROM && md <= XMAS_TO;
+}
+
+/** ヘッダーのクリスマス飾り: 案A=ロゴにサンタ帽・タイトル横にツリー、案B=ヘッダーの帯に雪・オーナメントの柄と下端のガーランド(見た目だけ。操作・文言は変えない) */
+function setupXmasHeader(header, brandLink) {
+  if (!header || header.classList.contains('xmas') || !isXmasSeason()) return;
+  header.classList.add('xmas');
+  const icon = brandLink && brandLink.firstElementChild;
+  if (icon && !icon.querySelector('.xmas-hat')) {
+    icon.style.position = 'relative';
+    icon.style.overflow = 'visible';
+    icon.insertAdjacentHTML('beforeend', '<svg class="xmas-hat" viewBox="0 0 32 26" aria-hidden="true" focusable="false"><path d="M3 22 C5 8 14 2 24 4 C22 7 22 10 24 14 L28 22Z" fill="#d62f2f"/><rect x="1" y="19" width="29" height="7" rx="3.5" fill="#ffffff"/><circle cx="26" cy="5" r="3.6" fill="#ffffff"/></svg>');
+  }
+  const title = brandLink && brandLink.children[1];
+  if (title && !title.querySelector('.xmas-tree')) title.insertAdjacentHTML('beforeend', ' <span class="xmas-tree" aria-hidden="true">🎄</span>');
+}
+
 function setupPortalHeader() {
   const header = document.querySelector('header');
   // 画面を下にスクロールしてもヘッダーを上部に固定する(2026-10-11・ユーザー指示。全ページ共通)。
@@ -535,6 +558,7 @@ function setupPortalHeader() {
     a.appendChild(icon);
     a.appendChild(title);
   }
+  setupXmasHeader(header, brand.querySelector('a.portal-brand'));
   [...brand.children].forEach(el => { if (!el.classList.contains('portal-brand')) el.classList.add('portal-brand-page'); }); // 「｜ページ名」(スマホでは隠す)
 
   let nav = header.querySelector('nav.portal-nav');
