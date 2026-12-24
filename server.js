@@ -744,7 +744,8 @@ app.put('/api/admin/meeting-kinds', (req, res) => {
   const seen = new Set();
   for (const it of items) {
     const o = it || {};
-    const label = String(o.label || '').normalize('NFKC').trim();
+    // NFKC(互換正規化)は ①〜⑨ を「1〜9」に変えてしまうため使わない(2026-12-24・ユーザー依頼: 区分に丸数字を使いたい)。NFC(合成だけ)にとどめる
+    const label = String(o.label || '').normalize('NFC').trim();
     const sort = Math.max(0, Math.min(9999, Math.round(Number(o.sort) || 0)));
     if (!label) return res.status(400).json({ error: '区分の名前を入力してください' });
     if (label.length > 30 || hasControlChar(label) || label.includes(';')) return res.status(400).json({ error: '区分の名前は30文字までです(;と制御文字は使えません)' });
