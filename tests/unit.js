@@ -23,7 +23,7 @@ function load(files, names) {
   return ctx;
 }
 
-const c = load(['common.js'], ['memberSearchTerms', 'memberSearchExpr', 'memberMatchesTerms', 'kindOfCategories', 'categoriesWithKind', 'meetingKindFieldHtml', 'tileLabelHtml', 'linkify', 'extractUrls', 'eventLinksHtml', 'displayName', 'fullNameOf', 'jstDateKey', 'isXmasSeason', 'clipToDay', 'isBeforeHireDate', 'employeeTypeRank', 'compareMembersByRank', 'sortKeyFromEmail', 'compareRomajiGojuon', 'withTimeout', 'surname', 'esc', 'phoneListOf', 'searchPortalPages', 'isShiftTeamEligible', 'calendarGroupFor']);
+const c = load(['common.js'], ['memberSearchTerms', 'memberSearchExpr', 'memberMatchesTerms', 'kindOfCategories', 'categoriesWithKind', 'meetingKindFieldHtml', 'tileLabelHtml', 'linkify', 'extractUrls', 'eventLinksHtml', 'displayName', 'fullNameOf', 'jstDateKey', 'isXmasSeason', 'isNewYearSeason', 'SEASONS', 'currentSeason', 'clipToDay', 'isBeforeHireDate', 'employeeTypeRank', 'compareMembersByRank', 'sortKeyFromEmail', 'compareRomajiGojuon', 'withTimeout', 'surname', 'esc', 'phoneListOf', 'searchPortalPages', 'isShiftTeamEligible', 'calendarGroupFor']);
 
 // 名前
 check('displayName: 会社名の括弧書きを除く(全角)', c.displayName('本田 悠(吉村一建設)') === '本田 悠');
@@ -188,8 +188,18 @@ check('入社日: 入社日当日から表示する', c.isBeforeHireDate(key(now
 check('入社日: 明日入社はまだ非表示', c.isBeforeHireDate(key(new Date(now.getTime() + dayMs)) + 'T00:00:00Z') === true);
 check('入社日: 昨日入社は表示', c.isBeforeHireDate(key(new Date(now.getTime() - dayMs)) + 'T00:00:00Z') === false);
 check('jstDateKey: UTC 15:00 は日本の翌日', c.jstDateKey(new Date('2026-10-16T15:00:00Z')) === '2026-10-17');
-check('クリスマス飾り: 12/1〜12/31 は期間内', c.isXmasSeason(new Date('2026-12-01T00:00:00+09:00')) && c.isXmasSeason(new Date('2026-12-25T12:00:00+09:00')) && c.isXmasSeason(new Date('2026-12-31T23:59:00+09:00')));
-check('クリスマス飾り: 11/30 と 1/1 は期間外(日本時間で判定)', !c.isXmasSeason(new Date('2026-11-30T23:59:00+09:00')) && !c.isXmasSeason(new Date('2027-01-01T00:00:00+09:00')) && !c.isXmasSeason(new Date('2026-06-15T12:00:00+09:00')));
+check('クリスマス飾り: 12/24・12/25 は期間内', c.isXmasSeason(new Date('2026-12-24T00:00:00+09:00')) && c.isXmasSeason(new Date('2026-12-25T23:59:00+09:00')));
+check('クリスマス飾り: 12/23・12/26・1/1 は期間外(日本時間で判定)', !c.isXmasSeason(new Date('2026-12-23T23:59:00+09:00')) && !c.isXmasSeason(new Date('2026-12-26T00:00:00+09:00')) && !c.isXmasSeason(new Date('2027-01-01T00:00:00+09:00')));
+check('お正月飾り: 1/1〜1/5 は期間内(毎年)', c.isNewYearSeason(new Date('2027-01-01T00:00:00+09:00')) && c.isNewYearSeason(new Date('2027-01-05T23:59:00+09:00')) && c.isNewYearSeason(new Date('2028-01-03T12:00:00+09:00')));
+check('お正月飾り: 12/31・1/6 は期間外(日本時間で判定)', !c.isNewYearSeason(new Date('2026-12-31T23:59:00+09:00')) && !c.isNewYearSeason(new Date('2027-01-06T00:00:00+09:00')) && !c.isNewYearSeason(new Date('2026-06-15T12:00:00+09:00')));
+const jd = s => new Date(s + 'T12:00:00+09:00');
+check('季節の飾り: 各行事の初日・最終日は期間内(毎年。年は問わない)', [['2027-02-02','setsubun'],['2027-02-03','setsubun'],['2027-02-14','valentine'],['2027-03-03','hina'],['2027-03-25','sakura'],['2027-04-07','sakura'],['2027-05-05','kodomo'],['2027-07-07','tanabata'],['2027-08-08','obon'],['2028-08-15','obon'],['2027-09-17','tsukimi'],['2027-10-31','halloween'],['2027-11-10','momiji'],['2027-11-20','momiji']].every(([d, k]) => (c.currentSeason(jd(d)) || {}).key === k));
+check('季節の飾り: お盆は8/15が最終日(8/7と8/16は期間外)', !c.currentSeason(jd('2027-08-07')) && !c.currentSeason(jd('2027-08-16')));
+check('季節の飾り: 行事のない日・クリスマス・お正月の日は付かない', !c.currentSeason(jd('2027-06-15')) && !c.currentSeason(jd('2026-12-25')) && !c.currentSeason(jd('2027-01-03')));
+check('季節の飾り: 期間は互いに重ならず、クリスマス・お正月とも重ならない', (() => {
+  const all = c.SEASONS.map(x => [x.from, x.to]).concat([['12-24', '12-25'], ['01-01', '01-05']]);
+  return all.every(([f, t], i) => f <= t && all.every(([f2, t2], j) => i === j || t < f2 || t2 < f));
+})());
 
 // 当番表・班の臨時交代の対象: @yoshimuraichi.com と、個別に加えた s-yamanaka@yumesumika.com だけ(他の @yumesumika.com は対象外)
 check('当番表の対象: yoshimuraichi.com は対象・s-yamanaka@yumesumika.com も対象(大文字小文字は区別しない)', c.isShiftTeamEligible('a-b@yoshimuraichi.com') && c.isShiftTeamEligible('s-yamanaka@yumesumika.com') && c.isShiftTeamEligible('S-Yamanaka@Yumesumika.com'));

@@ -260,3 +260,53 @@ header.xmas::after {
 .xmas-hat { position: absolute; left: -7px; top: -13px; width: 24px; height: 20px; transform: rotate(-14deg); pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
 .xmas-tree { font-size: 14px; }
 @media print { header.xmas::after, .xmas-hat { display: none; } }
+
+/* お正月の飾り(common.js の setupNewYearHeader。1/1〜1/5だけ) */
+header.newyear {
+  background-image:
+    radial-gradient(circle at 10px 12px, rgba(242,194,48,.55) 2px, transparent 2.6px),
+    radial-gradient(circle at 40px 34px, rgba(255,255,255,.4) 1.6px, transparent 2.2px),
+    radial-gradient(circle at 70px 18px, rgba(242,194,48,.45) 1.8px, transparent 2.4px) !important;
+  background-size: 90px 54px !important;
+  background-repeat: repeat !important;
+}
+header.newyear::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 5px; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, #d62f2f 0 24px, #ffffff 24px 48px) 0 0 / 100% 3px no-repeat,
+    linear-gradient(#f2c230, #f2c230) 0 3px / 100% 2px no-repeat;
+}
+.ny-mochi { position: absolute; left: -4px; top: -14px; width: 24px; height: 21px; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.ny-kadomatsu { font-size: 14px; }
+.ny-greeting { margin-left: 6px; font-size: 11px; font-weight: 700; color: #f2c230; letter-spacing: .1em; white-space: nowrap; }
+@media (max-width: 760px) { .ny-greeting { display: none; } }
+@media print { header.newyear::after, .ny-mochi { display: none; } }
+
+/* 季節の飾り(その他の行事。common.js の SEASONS / setupSeasonHeader。期間外はクラスが付かないので何も変わらない) */
+header.season {
+  background-image:
+    radial-gradient(circle at 12px 10px, color-mix(in srgb, var(--s1) 60%, transparent) 1.8px, transparent 2.4px),
+    radial-gradient(circle at 52px 32px, color-mix(in srgb, var(--s2) 50%, transparent) 1.5px, transparent 2.1px),
+    radial-gradient(circle at 88px 18px, color-mix(in srgb, var(--s1) 45%, transparent) 1.6px, transparent 2.2px) !important;
+  background-size: 110px 54px !important;
+  background-repeat: repeat !important;
+}
+header.season::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -5px; height: 5px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--s1) 0 20px, var(--s2) 20px 40px);
+}
+header.season.s-setsubun { --s1: #e8553d; --s2: #2e8b57; }
+header.season.s-valentine { --s1: #ff8fab; --s2: #d62f5a; }
+header.season.s-hina { --s1: #f7a8c4; --s2: #ffffff; }
+header.season.s-sakura { --s1: #ffc1d6; --s2: #ffffff; }
+header.season.s-kodomo { --s1: #1e88e5; --s2: #e53935; }
+header.season.s-tanabata { --s1: #ffd54f; --s2: #64b5f6; }
+header.season.s-obon { --s1: #e65100; --s2: #ffcc80; }
+header.season.s-tsukimi { --s1: #ffe082; --s2: #90a4ae; }
+header.season.s-halloween { --s1: #ff8f00; --s2: #6a1b9a; }
+header.season.s-momiji { --s1: #e64a19; --s2: #f9a825; }
+.season-logo { position: absolute; left: -6px; top: -12px; font-size: 15px; line-height: 1; transform: rotate(-12deg); pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.35)); }
+.season-title { font-size: 14px; }
+.season-caption { margin-left: 6px; font-size: 11px; font-weight: 700; color: #ffe082; white-space: nowrap; }
+@media (max-width: 760px) { .season-caption { display: none; } }
+@media print { header.season::after, .season-logo { display: none; } }

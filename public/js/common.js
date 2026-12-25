@@ -513,13 +513,34 @@ function setupMobileMenu(header) {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }
 
-/** 季節の飾り(クリスマス)。日本時間の月日が XMAS_FROM〜XMAS_TO の間だけ、ヘッダーに飾りを付ける(期間外は何もしない=自動で元に戻る)。
+/** 季節の飾り(クリスマス=毎年12/24・25、お正月=毎年1/1〜1/5)。日本時間の月日が XMAS_FROM〜XMAS_TO の間だけ、ヘッダーに飾りを付ける(期間外は何もしない=自動で元に戻る)。
     期間を変えるときはこの2つの定数(MM-DD)を直す。画面のファイルだけの変更で、再起動は要らない */
-const XMAS_FROM = '12-01';
-const XMAS_TO = '12-31';
+const XMAS_FROM = '12-24';
+const XMAS_TO = '12-25';
+// お正月の飾り(毎年1/1〜1/5)
+const NEWYEAR_FROM = '01-01';
+const NEWYEAR_TO = '01-05';
 function isXmasSeason(date) {
   const md = jstDateKey(date || new Date()).slice(5);
   return md >= XMAS_FROM && md <= XMAS_TO;
+}
+function isNewYearSeason(date) {
+  const md = jstDateKey(date || new Date()).slice(5);
+  return md >= NEWYEAR_FROM && md <= NEWYEAR_TO;
+}
+
+/** ヘッダーのお正月飾り: ロゴに鏡餅・タイトル横に門松と「謹賀新年」、ヘッダーは紅白と金(見た目だけ。操作・文言は変えない) */
+function setupNewYearHeader(header, brandLink) {
+  if (!header || header.classList.contains('newyear') || !isNewYearSeason()) return;
+  header.classList.add('newyear');
+  const icon = brandLink && brandLink.firstElementChild;
+  if (icon && !icon.querySelector('.ny-mochi')) {
+    icon.style.position = 'relative';
+    icon.style.overflow = 'visible';
+    icon.insertAdjacentHTML('beforeend', '<svg class="ny-mochi" viewBox="0 0 32 28" aria-hidden="true" focusable="false"><ellipse cx="16" cy="23" rx="14" ry="4.5" fill="#ffffff"/><ellipse cx="16" cy="17" rx="10" ry="4.5" fill="#fff6e8"/><ellipse cx="16" cy="11" rx="9" ry="7" fill="#f4a21c"/><path d="M16 4 C16 1 19 0 21 1" stroke="#2e8b57" stroke-width="1.6" fill="none"/></svg>');
+  }
+  const title = brandLink && brandLink.children[1];
+  if (title && !title.querySelector('.ny-kadomatsu')) title.insertAdjacentHTML('beforeend', ' <span class="ny-kadomatsu" aria-hidden="true">🎍</span><span class="ny-greeting">謹賀新年</span>');
 }
 
 /** ヘッダーのクリスマス飾り: 案A=ロゴにサンタ帽・タイトル横にツリー、案B=ヘッダーの帯に雪・オーナメントの柄と下端のガーランド(見た目だけ。操作・文言は変えない) */
@@ -534,6 +555,39 @@ function setupXmasHeader(header, brandLink) {
   }
   const title = brandLink && brandLink.children[1];
   if (title && !title.querySelector('.xmas-tree')) title.insertAdjacentHTML('beforeend', ' <span class="xmas-tree" aria-hidden="true">🎄</span>');
+}
+
+/** 季節の飾り(その他の行事)。from〜to は日本時間の月日(MM-DD)で、毎年同じ。期間は重ならないこと(tests/unit.js で確認)。
+    logo=ロゴの角に付ける絵文字、title=タイトル横の絵文字、caption=タイトル横の小さな文字(任意)。色は portal.css の header.season.s-<key> */
+const SEASONS = [
+  { key: 'setsubun',  label: '節分',         from: '02-02', to: '02-03', logo: '👹', title: '🌿' },
+  { key: 'valentine', label: 'バレンタイン', from: '02-13', to: '02-14', logo: '💝', title: '🍫' },
+  { key: 'hina',      label: 'ひな祭り',     from: '03-01', to: '03-03', logo: '🎎', title: '🌸' },
+  { key: 'sakura',    label: '桜',           from: '03-25', to: '04-07', logo: '🌸', title: '🎓' },
+  { key: 'kodomo',    label: 'こどもの日',   from: '05-04', to: '05-05', logo: '🎏', title: '🎏' },
+  { key: 'tanabata',  label: '七夕',         from: '07-06', to: '07-07', logo: '🎋', title: '⭐' },
+  { key: 'obon',      label: 'お盆',         from: '08-08', to: '08-15', logo: '🏮', title: '🏮' },
+  { key: 'tsukimi',   label: 'お月見',       from: '09-17', to: '09-25', logo: '🌕', title: '🍡' },
+  { key: 'halloween', label: 'ハロウィン',   from: '10-30', to: '10-31', logo: '🎃', title: '🦇' },
+  { key: 'momiji',    label: '紅葉',         from: '11-10', to: '11-20', logo: '🍁', title: '🍂' }
+];
+function currentSeason(date) {
+  const md = jstDateKey(date || new Date()).slice(5);
+  return SEASONS.find(x => md >= x.from && md <= x.to) || null;
+}
+function setupSeasonHeader(header, brandLink) {
+  if (!header || /\b(xmas|newyear|season)\b/.test(header.className)) return;
+  const se = currentSeason();
+  if (!se) return;
+  header.classList.add('season', 's-' + se.key);
+  const icon = brandLink && brandLink.firstElementChild;
+  if (icon && se.logo && !icon.querySelector('.season-logo')) {
+    icon.style.position = 'relative';
+    icon.style.overflow = 'visible';
+    icon.insertAdjacentHTML('beforeend', '<span class="season-logo" aria-hidden="true">' + se.logo + '</span>');
+  }
+  const title = brandLink && brandLink.children[1];
+  if (title && !title.querySelector('.season-title')) title.insertAdjacentHTML('beforeend', ' <span class="season-title" aria-hidden="true">' + (se.title || '') + '</span>' + (se.caption ? '<span class="season-caption">' + se.caption + '</span>' : ''));
 }
 
 function setupPortalHeader() {
@@ -559,6 +613,8 @@ function setupPortalHeader() {
     a.appendChild(title);
   }
   setupXmasHeader(header, brand.querySelector('a.portal-brand'));
+  setupNewYearHeader(header, brand.querySelector('a.portal-brand'));
+  setupSeasonHeader(header, brand.querySelector('a.portal-brand'));
   [...brand.children].forEach(el => { if (!el.classList.contains('portal-brand')) el.classList.add('portal-brand-page'); }); // 「｜ページ名」(スマホでは隠す)
 
   let nav = header.querySelector('nav.portal-nav');
